@@ -7,6 +7,9 @@ COPY . .
 # empty = same-origin: the app calls /api/… on its own host (nginx proxies to the server)
 ARG VITE_SYNC_URL=""
 ENV VITE_SYNC_URL=$VITE_SYNC_URL
+# t.me link of the reminder bot, shown in settings
+ARG VITE_BOT_URL="https://t.me/eshterakino_bot"
+ENV VITE_BOT_URL=$VITE_BOT_URL
 RUN npm run build
 
 # ---- serve ----

@@ -206,9 +206,11 @@ async function runReminders() {
 if (BOT_TOKEN) {
   cron.schedule(CRON, () => void runReminders())
   console.log(`reminder cron scheduled: ${CRON}`)
+  // poll frequently so a fresh /start gets its chat-id reply within seconds
+  const pollMs = Number(process.env.TELEGRAM_POLL_MS ?? 10_000)
+  const poller = setInterval(() => void pollTelegram(), pollMs)
   void pollTelegram()
-  cron.schedule('* * * * *', () => void pollTelegram())
-  console.log('telegram /start poller scheduled')
+  console.log(`telegram /start poller scheduled: every ${pollMs}ms`)
 }
 
 // central error handler

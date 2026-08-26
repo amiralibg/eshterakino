@@ -18,6 +18,8 @@ const inputCls =
 const smallBtn =
   'flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong px-3 py-1.5 text-xs font-medium text-ink-60 transition-colors hover:border-accent/50 hover:text-accent disabled:opacity-50 disabled:hover:border-line-strong disabled:hover:text-ink-60'
 
+const BOT_URL = import.meta.env.VITE_BOT_URL ?? 'https://t.me/eshterakino_bot'
+
 export default function SettingsSheet({ open, settings, onClose }: Props) {
   const [syncing, setSyncing] = useState(false)
   const [syncFailed, setSyncFailed] = useState(false)
@@ -279,8 +281,17 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
                     className={inputCls}
                   />
                   <p className="mt-2 text-[11px] leading-relaxed text-ink-38">
-                    در تلگرام به ربات اشتراکینو پیام بده («start/») و عددی که می‌ده رو اینجا وارد
-                    کن. سرور هر روز صبح تمدیدهای نزدیک رو خبر می‌کنه.
+                    در تلگرام به{' '}
+                    <a
+                      href={BOT_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-bold text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
+                    >
+                      ربات اشتراکینو
+                    </a>{' '}
+                    پیام بده («/start») — چند ثانیه بعد شناسه چتت رو برمی‌گردونه. همون عدد رو اینجا
+                    وارد کن. سرور هر روز صبح تمدیدهای نزدیک رو خبر می‌کنه.
                   </p>
                 </div>
 
