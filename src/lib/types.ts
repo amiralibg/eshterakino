@@ -39,6 +39,8 @@ export interface Settings {
   /** this device's auth token for the sync server */
   deviceToken?: string
   telegramChatId?: string
+  /** daily reminder times, "HH:MM,HH:MM" (server normalizes; default 09:00) */
+  reminderTimes?: string
   shareUrl?: string
   lastSyncAt?: string
 }

@@ -97,8 +97,8 @@ then:
 
 Sync is full-state push + last-write-wins merge by `uid`; deletes are tombstones. An empty
 push from a freshly-joined device can never wipe a space. Share links (`/s/:id`) are
-read-only and revocable from settings. Reminders run on a daily cron (`REMINDER_CRON`,
-run the container with `TZ=Asia/Tehran`).
+read-only and revocable from settings. Reminder times are per-space — set one or
+several per day in the app's settings (default 09:00 Tehran).
 
 Docker: `server/Dockerfile` (healthcheck on `/health`).
 
@@ -119,7 +119,7 @@ host's Environment tab — never in the file:
 | -------------------- | -------------------------------- | ------------------------------------ |
 | `BASE_URL`           | `https://eshterakino.amiralibg.xyz` | public web URL, used in share links |
 | `TELEGRAM_BOT_TOKEN` | from @BotFather                  | enables daily reminders              |
-| `REMINDER_CRON`      | `0 9 * * *`                      | reminder time (container runs `TZ=Asia/Tehran`) |
+| `VITE_BOT_URL`       | `https://t.me/eshterakino_bot`   | bot link shown in settings           |
 | `ALLOWED_ORIGIN`     | `*` or your domain               | CORS, only needed for cross-origin setups |
 
 In Dokploy: create a **Compose** service from this repo, attach a domain to the

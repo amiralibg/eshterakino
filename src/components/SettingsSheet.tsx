@@ -291,7 +291,30 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
                       ربات اشتراکینو
                     </a>{' '}
                     پیام بده («/start») — چند ثانیه بعد شناسه چتت رو برمی‌گردونه. همون عدد رو اینجا
-                    وارد کن. سرور هر روز صبح تمدیدهای نزدیک رو خبر می‌کنه.
+                    وارد کن.
+                  </p>
+                </div>
+
+                <div>
+                  <label htmlFor="reminder-times" className="mb-2 block text-xs text-ink-60">
+                    ساعت‌های یادآوری (به وقت تهران)
+                  </label>
+                  <input
+                    id="reminder-times"
+                    value={settings.reminderTimes ?? '09:00'}
+                    onChange={(e) =>
+                      void db.settings.put({
+                        ...settings,
+                        reminderTimes: e.target.value.trim() || undefined,
+                      })
+                    }
+                    placeholder="مثلاً 9:00، 21:00"
+                    dir="ltr"
+                    className={inputCls}
+                  />
+                  <p className="mt-2 text-[11px] leading-relaxed text-ink-38">
+                    هر روز سر این ساعت‌ها یادآوری می‌گیری — با کاما جدا کن تا چند بار در روز خبر
+                    بدیم.
                   </p>
                 </div>
 

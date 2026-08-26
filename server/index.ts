@@ -9,7 +9,6 @@ const PORT = Number(process.env.PORT ?? 8000)
 const BASE_URL = process.env.BASE_URL ?? `http://localhost:${PORT}`
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN ?? '*'
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN ?? ''
-const CRON = process.env.REMINDER_CRON ?? '0 9 * * *'
 
 const db = new DatabaseSync(process.env.DB_PATH ?? 'eshterakino.db')
 db.exec(`
@@ -27,6 +26,46 @@ db.exec(`
     created_at INTEGER NOT NULL
   );
 `)
+// migrations for spaces created before reminder times existed
+for (const stmt of [
+  `ALTER TABLE spaces ADD COLUMN reminder_times TEXT NOT NULL DEFAULT '09:00'`,
+  `ALTER TABLE spaces ADD COLUMN last_reminder_key TEXT`,
+]) {
+  try {
+    db.exec(stmt)
+  } catch {
+    /* column already exists */
+  }
+}
+
+/** normalize a user-entered times list ("9, 21:5") into "09:00,21:05"; invalid entries are dropped */
+function sanitizeTimes(raw) {
+  const fa = (s) => s.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+  const times = String(raw ?? '')
+    .split(/[,،]/)
+    .map((t) => fa(t.trim()))
+    .filter(Boolean)
+    .map((t) => {
+      const m = /^(\d{1,2})(?:[:.](\d{1,2}))?$/.exec(t)
+      if (!m) return null
+      const h = Number(m[1])
+      const min = m[2] === undefined ? 0 : Number(m[2])
+      if (h > 23 || min > 59) return null
+      return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
+    })
+    .filter(Boolean)
+  return [...new Set(times)].sort().join(',') || '09:00'
+}
+
+/** current HH:MM in the reminder timezone (container runs TZ=Asia/Tehran) */
+function nowHHMM() {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: process.env.TZ ?? 'Asia/Tehran',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date())
+}
 
 const app = express()
 app.use(cors({ origin: ALLOWED_ORIGIN === '*' ? true : ALLOWED_ORIGIN.split(',') }))
@@ -85,6 +124,7 @@ app.get('/api/subscriptions', auth, (req, res) => {
   res.json({
     subscriptions: JSON.parse(req.space.subscriptions),
     telegramChatId: req.space.telegram_chat_id,
+    reminderTimes: req.space.reminder_times,
     shareId: req.space.share_id,
     serverTime: Date.now(),
   })
@@ -107,13 +147,21 @@ app.put('/api/subscriptions', auth, (req, res) => {
     typeof req.body?.telegramChatId === 'string'
       ? req.body.telegramChatId.trim() || null
       : req.space.telegram_chat_id
+  // only touch reminder times when the client actually sent them
+  const reminderTimes =
+    typeof req.body?.reminderTimes === 'string'
+      ? sanitizeTimes(req.body.reminderTimes)
+      : req.space.reminder_times
 
-  db.prepare(`UPDATE spaces SET subscriptions = ?, telegram_chat_id = ? WHERE id = ?`).run(
-    JSON.stringify(merged),
+  db.prepare(
+    `UPDATE spaces SET subscriptions = ?, telegram_chat_id = ?, reminder_times = ? WHERE id = ?`,
+  ).run(JSON.stringify(merged), telegramChatId, reminderTimes, req.space.id)
+  res.json({
+    subscriptions: merged,
     telegramChatId,
-    req.space.id,
-  )
-  res.json({ subscriptions: merged, serverTime: Date.now() })
+    reminderTimes,
+    serverTime: Date.now(),
+  })
 })
 
 app.post('/api/share', auth, (req, res) => {
@@ -184,28 +232,42 @@ async function pollTelegram() {
 
 const fa = new Intl.NumberFormat('fa-IR')
 
-async function runReminders() {
+/** message due renewals for one space; returns whether anything was sent */
+async function remindSpace(space) {
+  const subs = JSON.parse(space.subscriptions).filter((s) => !s.deleted && s.status === 'active')
+  const due = subs.filter((s) => s.reminderDaysBefore >= daysUntil(s.nextRenewalDate))
+  if (due.length === 0) return false
+  const lines = due.map((s) => {
+    const days = daysUntil(s.nextRenewalDate)
+    const when = days <= 0 ? 'امروز' : days === 1 ? 'فردا' : `${fa.format(days)} روز دیگه`
+    return `• ${s.name} — ${when} تمدید می‌شه`
+  })
+  await sendTelegram(
+    space.telegram_chat_id,
+    `یادآوری اشتراکینو:\n\n${lines.join('\n')}\n\nبرای مدیریت اشتراک‌ها به اپ سر بزن.`,
+  )
+  return true
+}
+
+/** every minute: fire each space's reminders when the clock hits one of its times */
+async function dispatchReminders() {
   if (!BOT_TOKEN) return
+  const now = nowHHMM()
+  const today = new Date().toISOString().slice(0, 10)
   const spaces = db.prepare(`SELECT * FROM spaces WHERE telegram_chat_id IS NOT NULL`).all()
   for (const space of spaces) {
-    const subs = JSON.parse(space.subscriptions).filter((s) => !s.deleted && s.status === 'active')
-    const due = subs.filter((s) => s.reminderDaysBefore >= daysUntil(s.nextRenewalDate))
-    if (due.length === 0) continue
-    const lines = due.map((s) => {
-      const days = daysUntil(s.nextRenewalDate)
-      const when = days <= 0 ? 'امروز' : days === 1 ? 'فردا' : `${fa.format(days)} روز دیگه`
-      return `• ${s.name} — ${when} تمدید می‌شه`
-    })
-    await sendTelegram(
-      space.telegram_chat_id,
-      `یادآوری اشتراکینو:\n\n${lines.join('\n')}\n\nبرای مدیریت اشتراک‌ها به اپ سر بزن.`,
-    )
+    const times = String(space.reminder_times || '09:00').split(',')
+    if (!times.includes(now)) continue
+    const key = `${today}T${now}`
+    if (space.last_reminder_key === key) continue
+    await remindSpace(space)
+    db.prepare(`UPDATE spaces SET last_reminder_key = ? WHERE id = ?`).run(key, space.id)
   }
 }
 
 if (BOT_TOKEN) {
-  cron.schedule(CRON, () => void runReminders())
-  console.log(`reminder cron scheduled: ${CRON}`)
+  cron.schedule('* * * * *', () => void dispatchReminders())
+  console.log('reminder dispatcher scheduled: every minute, per-space times')
   // poll frequently so a fresh /start gets its chat-id reply within seconds
   const pollMs = Number(process.env.TELEGRAM_POLL_MS ?? 10_000)
   const poller = setInterval(() => void pollTelegram(), pollMs)

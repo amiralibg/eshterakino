@@ -7,7 +7,6 @@ services:
       BASE_URL: ${BASE_URL:-http://localhost:8080}
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-*}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
-      REMINDER_CRON: ${REMINDER_CRON:-0 9 * * *}
     volumes:
       - eshterakino-data:/data
     networks: [eshterakino]

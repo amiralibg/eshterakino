@@ -72,13 +72,22 @@ export async function syncNow(settings: Settings): Promise<'ok' | 'fail'> {
   syncing = true
   try {
     const local = await db.subscriptions.toArray()
+    // only send chat settings this device actually knows about, so a fresh
+    // device joining a space can't wipe values it never had
+    const chat = {
+      ...(settings.telegramChatId !== undefined
+        ? { telegramChatId: settings.telegramChatId }
+        : {}),
+      ...(settings.reminderTimes !== undefined ? { reminderTimes: settings.reminderTimes } : {}),
+    }
     const data = (await call(settings.syncServer, '/api/subscriptions', settings.deviceToken, {
       method: 'PUT',
-      body: JSON.stringify({
-        subscriptions: stripLocalIds(local),
-        telegramChatId: settings.telegramChatId ?? '',
-      }),
-    })) as { subscriptions: Subscription[] }
+      body: JSON.stringify({ subscriptions: stripLocalIds(local), ...chat }),
+    })) as {
+      subscriptions: Subscription[]
+      telegramChatId?: string | null
+      reminderTimes?: string
+    }
 
     const localByUid = new Map(local.map((s) => [s.uid, s]))
     const merged = data.subscriptions.map((s) => {
@@ -88,6 +97,12 @@ export async function syncNow(settings: Settings): Promise<'ok' | 'fail'> {
     await db.transaction('rw', db.subscriptions, async () => {
       await db.subscriptions.clear()
       await db.subscriptions.bulkPut(merged)
+    })
+    // adopt the space's chat settings so all devices stay consistent
+    await db.settings.put({
+      ...settings,
+      telegramChatId: data.telegramChatId ?? undefined,
+      reminderTimes: data.reminderTimes,
     })
 
     lastSyncAt = new Date().toISOString()
