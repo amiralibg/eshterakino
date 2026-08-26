@@ -26,14 +26,14 @@ export default function DashboardView({ subs, rates, persianDigits }: Props) {
           {formatMoney(monthly, persianDigits)}
           <span className="mr-3 align-middle text-sm font-medium text-ink-60">تومان / ماه</span>
         </p>
-        <dl className="mt-7 grid grid-cols-3 divide-x divide-x-reverse divide-line border-t border-line pt-4 text-center">
-          <div className="px-1">
+        <dl className="mt-7 grid grid-cols-3 border-t border-line pt-4 text-center">
+          <div className="border-l border-line px-1">
             <dt className="text-[11px] text-ink-38">در سال</dt>
             <dd className="mt-1 truncate text-sm font-bold tracking-tight">
               {formatMoney(yearly, persianDigits)}
             </dd>
           </div>
-          <div className="px-1">
+          <div className="border-l border-line px-1">
             <dt className="text-[11px] text-ink-38">اشتراک فعال</dt>
             <dd className="mt-1 text-sm font-bold">{fa.format(active.length)}</dd>
           </div>

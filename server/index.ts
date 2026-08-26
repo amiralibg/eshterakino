@@ -217,7 +217,7 @@ async function pollTelegram() {
       if (chatId && String(u.message?.text ?? '').startsWith('/start'))
         await sendTelegram(
           chatId,
-          `شناسه چت شما: ${chatId}\nاین عدد رو در تنظیمات اشتراکینو وارد کن تا یادآوری روزانه بگیری.`,
+          `شناسه چت شما: ${chatId}\nاین عدد رو در تنظیمات اشتراکینو وارد کن تا یادآوری روزانه بگیری.\n\n${BASE_URL}`,
         )
     }
   } catch (err) {
@@ -239,7 +239,7 @@ async function remindSpace(space) {
   })
   await sendTelegram(
     space.telegram_chat_id,
-    `یادآوری اشتراکینو:\n\n${lines.join('\n')}\n\nبرای مدیریت اشتراک‌ها به اپ سر بزن.`,
+    `یادآوری اشتراکینو:\n\n${lines.join('\n')}\n\nمدیریت اشتراک‌ها:\n${BASE_URL}`,
   )
   return true
 }
