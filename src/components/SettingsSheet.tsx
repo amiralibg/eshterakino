@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Check, Copy, Link2, RefreshCw, RefreshCcwDot, Trash2, X } from 'lucide-react'
+import { Bell, Check, Copy, Link2, RefreshCw, RefreshCcwDot, Trash2, X } from 'lucide-react'
 import { db } from '../lib/db'
+import { parseTimes } from '../lib/reminderTimes'
 import { syncLiveRates } from '../lib/rates'
 import { createShare, createSpace, getLastSyncAt, joinSpace, removeShare, syncNow } from '../lib/sync'
 import { formatNumber, parseUserNumber } from '../lib/format'
@@ -29,6 +30,10 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
+  // chat settings are drafted locally; null = show the stored value
+  const [tgDraft, setTgDraft] = useState<string | null>(null)
+  const [timesDraft, setTimesDraft] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
 
   if (!open) return null
 
@@ -48,6 +53,25 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
 
   const setManualRate = (patch: Partial<Settings>) =>
     void db.settings.put({ ...settings, ...patch, manualRates: true })
+
+  const tgValue = tgDraft ?? settings.telegramChatId ?? ''
+  const timesValue = timesDraft ?? settings.reminderTimes ?? '09:00'
+  const times = parseTimes(timesValue)
+  const chatDirty =
+    (tgDraft !== null && tgDraft.trim() !== (settings.telegramChatId ?? '')) ||
+    (timesDraft !== null && timesDraft.trim() !== (settings.reminderTimes ?? '09:00'))
+
+  const saveChatSettings = async () => {
+    await db.settings.put({
+      ...settings,
+      telegramChatId: tgValue.trim() || undefined,
+      reminderTimes: timesValue.trim() || undefined,
+    })
+    setTgDraft(null)
+    setTimesDraft(null)
+    setSaved(true)
+    setTimeout(() => setSaved(false), 1500)
+  }
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
@@ -269,13 +293,8 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
                   </label>
                   <input
                     id="tg-chat"
-                    value={settings.telegramChatId ?? ''}
-                    onChange={(e) =>
-                      void db.settings.put({
-                        ...settings,
-                        telegramChatId: e.target.value.trim() || undefined,
-                      })
-                    }
+                    value={tgValue}
+                    onChange={(e) => setTgDraft(e.target.value)}
                     placeholder="مثلاً ۱۲۳۴۵۶۷۸۹"
                     dir="ltr"
                     className={inputCls}
@@ -301,22 +320,51 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
                   </label>
                   <input
                     id="reminder-times"
-                    value={settings.reminderTimes ?? '09:00'}
-                    onChange={(e) =>
-                      void db.settings.put({
-                        ...settings,
-                        reminderTimes: e.target.value.trim() || undefined,
-                      })
-                    }
-                    placeholder="مثلاً 9:00، 21:00"
+                    value={timesValue}
+                    onChange={(e) => setTimesDraft(e.target.value)}
+                    placeholder="هرچی راحتی: 9 / 21:00 / ۷:۳۰"
                     dir="ltr"
                     className={inputCls}
                   />
+                  {times.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {times.map((t) => (
+                        <span
+                          key={t}
+                          dir="ltr"
+                          className="flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent-dim px-2.5 py-1 text-[11px] font-bold text-accent"
+                        >
+                          <Bell className="size-3" aria-hidden />
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   <p className="mt-2 text-[11px] leading-relaxed text-ink-38">
-                    هر روز سر این ساعت‌ها یادآوری می‌گیری — با کاما جدا کن تا چند بار در روز خبر
-                    بدیم.
+                    هر روز سر این ساعت‌ها یادآوری می‌گیری — هر فرمتی راحت باشه می‌فهمیم؛ هر عدد
+                    خوانا یک یادآوری جدیده.
                   </p>
                 </div>
+
+                <button
+                  type="button"
+                  disabled={!chatDirty || busy}
+                  onClick={() => void run(saveChatSettings)}
+                  className={
+                    chatDirty
+                      ? 'flex w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2.5 text-sm font-bold text-on-accent transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50'
+                      : smallBtn + ' w-full justify-center'
+                  }
+                >
+                  {saved ? (
+                    <>
+                      <Check className="size-4 text-accent" aria-hidden />
+                      ذخیره شد
+                    </>
+                  ) : (
+                    'ذخیره تنظیمات یادآوری'
+                  )}
+                </button>
 
                 <div className="border-t border-line pt-4">
                   {settings.shareUrl ? (

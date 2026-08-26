@@ -38,23 +38,18 @@ for (const stmt of [
   }
 }
 
-/** normalize a user-entered times list ("9, 21:5") into "09:00,21:05"; invalid entries are dropped */
+/** normalize whatever the user typed into "HH:MM,HH:MM"; unreadable junk is ignored.
+    same rules as src/lib/reminderTimes.ts — "۹, 21:5/۷:۳۰ dddd" → "07:30,09:00,21:05" */
 function sanitizeTimes(raw) {
-  const fa = (s) => s.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
-  const times = String(raw ?? '')
-    .split(/[,،]/)
-    .map((t) => fa(t.trim()))
-    .filter(Boolean)
-    .map((t) => {
-      const m = /^(\d{1,2})(?:[:.](\d{1,2}))?$/.exec(t)
-      if (!m) return null
-      const h = Number(m[1])
-      const min = m[2] === undefined ? 0 : Number(m[2])
-      if (h > 23 || min > 59) return null
-      return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
-    })
-    .filter(Boolean)
-  return [...new Set(times)].sort().join(',') || '09:00'
+  const norm = String(raw ?? '').replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+  const times = new Set()
+  for (const m of norm.matchAll(/(\d{1,2})(?:[:.](\d{1,2}))?/g)) {
+    const h = Number(m[1])
+    const min = m[2] === undefined ? 0 : Number(m[2])
+    if (h > 23 || min > 59) continue
+    times.add(`${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`)
+  }
+  return [...times].sort().join(',') || '09:00'
 }
 
 /** current HH:MM in the reminder timezone (container runs TZ=Asia/Tehran) */
@@ -270,7 +265,7 @@ if (BOT_TOKEN) {
   console.log('reminder dispatcher scheduled: every minute, per-space times')
   // poll frequently so a fresh /start gets its chat-id reply within seconds
   const pollMs = Number(process.env.TELEGRAM_POLL_MS ?? 10_000)
-  const poller = setInterval(() => void pollTelegram(), pollMs)
+  setInterval(() => void pollTelegram(), pollMs)
   void pollTelegram()
   console.log(`telegram /start poller scheduled: every ${pollMs}ms`)
 }
