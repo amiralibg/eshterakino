@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ListX, Pencil, Trash2 } from 'lucide-react'
 import type { EnrichedSubscription } from '../hooks/useData'
 import { deleteSubscription } from '../lib/db'
+import { track } from '../lib/analytics'
 import { countdownText } from '../lib/renewal'
 import { formatMoney } from '../lib/format'
 import { CATEGORY_COLORS, CATEGORY_LABELS, CURRENCY_LABELS, type Status } from '../lib/types'
@@ -96,6 +97,7 @@ export default function ListView({ subs, persianDigits, onEdit }: Props) {
               <button
                 onClick={() => {
                   void deleteSubscription(s)
+                  track('sub_delete', { category: s.category, status: s.status })
                   setConfirmingId(null)
                 }}
                 className="cursor-pointer rounded-full bg-danger/15 px-3 py-1 font-bold text-danger"

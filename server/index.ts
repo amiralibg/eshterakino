@@ -1,14 +1,25 @@
-import { randomBytes, randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { DoranDate } from '@doranjs/core'
 import cron from 'node-cron'
 import express from 'express'
 import cors from 'cors'
+import {
+  ingest,
+  initAnalytics,
+  overview,
+  prune,
+  recentEvents,
+  retention,
+  trackServer,
+} from './analytics.ts'
 
 const PORT = Number(process.env.PORT ?? 8000)
 const BASE_URL = process.env.BASE_URL ?? `http://localhost:${PORT}`
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN ?? '*'
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN ?? ''
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN ?? ''
+const STARTED_AT = Date.now()
 
 const db = new DatabaseSync(process.env.DB_PATH ?? 'eshterakino.db')
 db.exec(`
@@ -37,6 +48,7 @@ for (const stmt of [
     /* column already exists */
   }
 }
+initAnalytics(db)
 
 /** normalize whatever the user typed into "HH:MM,HH:MM"; unreadable junk is ignored.
     same rules as src/lib/reminderTimes.ts — "۹, 21:5/۷:۳۰ dddd" → "07:30,09:00,21:05" */
@@ -63,6 +75,9 @@ function nowHHMM() {
 }
 
 const app = express()
+// behind nginx/Dokploy: without this every request looks like it came from the
+// proxy, and the per-IP beacon rate limit would throttle everyone at once
+app.set('trust proxy', true)
 app.use(cors({ origin: ALLOWED_ORIGIN === '*' ? true : ALLOWED_ORIGIN.split(',') }))
 app.use(express.json({ limit: '1mb' }))
 
@@ -87,6 +102,105 @@ function auth(req, res, next) {
 
 app.get('/health', (_req, res) => res.json({ status: 'ok' }))
 
+// ---------- analytics ----------
+
+/**
+ * Anonymous event ingest. Always answers 204 — the tracker sends this with
+ * `sendBeacon` during page unload, where a status code has nowhere to go, and a
+ * failing analytics call must never look like a failing app.
+ */
+const beaconBuckets = new Map()
+// `type: () => true` because the tracker labels its body text/plain on purpose —
+// see the comment in src/lib/analytics.ts
+app.post('/api/events', express.json({ type: () => true, limit: '64kb' }), (req, res) => {
+  const now = Date.now()
+  const ip = req.ip ?? 'unknown'
+  const bucket = beaconBuckets.get(ip)
+  if (bucket && now - bucket.since < 60_000) {
+    if (bucket.n >= 120) return res.status(204).end()
+    bucket.n++
+  } else {
+    beaconBuckets.set(ip, { since: now, n: 1 })
+  }
+  try {
+    ingest(db, req.body, req.headers['user-agent'])
+  } catch (err) {
+    console.error('event ingest failed:', err.message)
+  }
+  res.status(204).end()
+})
+// the rate-limit map is per-process; drop cold entries so it can't grow unbounded
+setInterval(() => {
+  const cutoff = Date.now() - 120_000
+  for (const [ip, b] of beaconBuckets) if (b.since < cutoff) beaconBuckets.delete(ip)
+}, 120_000).unref()
+
+// ---------- admin ----------
+
+/** constant-time compare so the token can't be guessed a character at a time */
+function tokenMatches(given) {
+  if (!ADMIN_TOKEN || !given) return false
+  const a = Buffer.from(given)
+  const b = Buffer.from(ADMIN_TOKEN)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+const adminFails = new Map()
+function admin(req, res, next) {
+  if (!ADMIN_TOKEN)
+    return res.status(503).json({ error: 'ADMIN_TOKEN روی سرور تنظیم نشده' })
+  const ip = req.ip ?? 'unknown'
+  const fail = adminFails.get(ip)
+  if (fail && fail.n >= 10 && Date.now() - fail.at < 15 * 60_000)
+    return res.status(429).json({ error: 'تلاش بیش از حد — ۱۵ دقیقه دیگر دوباره امتحان کن' })
+
+  const given = (req.headers.authorization ?? '').replace(/^Bearer /, '')
+  if (!tokenMatches(given)) {
+    adminFails.set(ip, { n: (fail?.n ?? 0) + 1, at: Date.now() })
+    return res.status(401).json({ error: 'رمز ادمین نادرست است' })
+  }
+  adminFails.delete(ip)
+  next()
+}
+
+// cheap probe the admin page uses to validate a pasted token before loading data
+app.get('/api/admin/session', admin, (_req, res) => res.json({ ok: true }))
+
+app.get('/api/admin/overview', admin, (req, res) => {
+  const days = Math.min(365, Math.max(1, Number(req.query.days) || 30))
+  res.json(overview(db, days))
+})
+
+app.get('/api/admin/live', admin, (req, res) => {
+  res.json({ events: recentEvents(db, Number(req.query.limit) || 60), serverTime: Date.now() })
+})
+
+app.get('/api/admin/retention', admin, (req, res) => {
+  res.json({ cohorts: retention(db, Math.min(60, Math.max(2, Number(req.query.days) || 14))) })
+})
+
+app.get('/api/admin/system', admin, (_req, res) => {
+  const size = (table) =>
+    Number(Object.values(db.prepare(`SELECT COUNT(*) FROM ${table}`).get())[0] ?? 0)
+  res.json({
+    uptimeSec: Math.round((Date.now() - STARTED_AT) / 1000),
+    node: process.version,
+    tz: process.env.TZ ?? 'Asia/Tehran',
+    memoryMb: Math.round(process.memoryUsage().rss / 1e6),
+    telegram: Boolean(BOT_TOKEN),
+    baseUrl: BASE_URL,
+    retentionDays: Number(process.env.ANALYTICS_RETENTION_DAYS ?? 180),
+    counts: {
+      events: size('events'),
+      visitors: size('visitors'),
+      sessions: size('sessions'),
+      spaces: size('spaces'),
+      devices: size('devices'),
+    },
+    serverTime: Date.now(),
+  })
+})
+
 // create a fresh space and bind the calling device to it
 app.post('/api/spaces', (_req, res) => {
   const id = randomUUID()
@@ -98,6 +212,7 @@ app.post('/api/spaces', (_req, res) => {
     id,
     Date.now(),
   )
+  trackServer(db, 'space_created')
   res.status(201).json({ key, deviceToken: token })
 })
 
@@ -112,6 +227,7 @@ app.post('/api/devices', (req, res) => {
     space.id,
     Date.now(),
   )
+  trackServer(db, 'device_joined')
   res.status(201).json({ deviceToken: token })
 })
 
@@ -161,8 +277,10 @@ app.put('/api/subscriptions', auth, (req, res) => {
 
 app.post('/api/share', auth, (req, res) => {
   const shareId = req.space.share_id ?? randomBytes(8).toString('base64url')
-  if (!req.space.share_id)
+  if (!req.space.share_id) {
     db.prepare(`UPDATE spaces SET share_id = ? WHERE id = ?`).run(shareId, req.space.id)
+    trackServer(db, 'share_created')
+  }
   res.json({ shareId, url: `${BASE_URL}/s/${shareId}` })
 })
 
@@ -176,6 +294,7 @@ app.get('/api/shared/:shareId', (req, res) => {
   const space = db.prepare(`SELECT * FROM spaces WHERE share_id = ?`).get(req.params.shareId)
   if (!space) return res.status(404).json({ error: 'یافت نشد' })
   const active = JSON.parse(space.subscriptions).filter((s) => !s.deleted)
+  trackServer(db, 'share_viewed', { items: active.length })
   res.json({ subscriptions: active, telegramChatId: space.telegram_chat_id })
 })
 
@@ -241,6 +360,7 @@ async function remindSpace(space) {
     space.telegram_chat_id,
     `یادآوری اشتراکینو:\n\n${lines.join('\n')}\n\nمدیریت اشتراک‌ها:\n${BASE_URL}`,
   )
+  trackServer(db, 'reminder_sent', { items: due.length })
   return true
 }
 
@@ -269,6 +389,12 @@ if (BOT_TOKEN) {
   void pollTelegram()
   console.log(`telegram /start poller scheduled: every ${pollMs}ms`)
 }
+
+// raw events age out nightly; the visitor/session rollups the charts read stay
+cron.schedule('17 3 * * *', () => {
+  const dropped = prune(db)
+  if (dropped) console.log(`analytics: pruned ${dropped} events past retention`)
+})
 
 // central error handler
 app.use((err, _req, res, _next) => {

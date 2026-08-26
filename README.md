@@ -45,6 +45,8 @@ Sync is opt-in through your own server.
 - **Telegram reminders** (optional) — a daily bot message before near renewals; impossible
   client-side, which is the whole point of the server
 - **Shareable lists** — an anonymous read-only link per space, for splitting a family Netflix bill
+- **Analytics + admin panel** (optional) — anonymous usage counts, and a `/admin` dashboard
+  behind a token showing traffic, sources, a conversion funnel, and what people actually track
 
 ## Stack
 
@@ -56,6 +58,7 @@ Sync is opt-in through your own server.
 | Date input | `@doranjs/react` NLP input + calendar components               |
 | Storage    | Dexie.js (IndexedDB) — local-first, zero backend required       |
 | Sync server | Express + `node:sqlite` + node-cron (in `server/`)            |
+| Analytics  | first-party, same SQLite file, no third-party script            |
 | Font       | [Estedad](https://github.com/aminabedi68/Estedad) variable, bundled |
 
 ## Run it
@@ -121,15 +124,46 @@ host's Environment tab — never in the file:
 | `TELEGRAM_BOT_TOKEN` | from @BotFather                  | enables daily reminders              |
 | `VITE_BOT_URL`       | `https://t.me/eshterakino_bot`   | bot link shown in settings           |
 | `ALLOWED_ORIGIN`     | `*` or your domain               | CORS, only needed for cross-origin setups |
+| `ADMIN_TOKEN`        | `openssl rand -base64 32`        | password for `/admin`; unset disables it |
+| `ANALYTICS_RETENTION_DAYS` | `180`                      | how long raw events are kept              |
 
 In Dokploy: create a **Compose** service from this repo, attach a domain to the
 `web` service on port 80, and remove the `8080:80` port mapping. SQLite persists
 in the `eshterakino-data` volume.
 
+## Analytics and the admin panel
+
+The app counts usage anonymously so there is something to look at after a launch. It is
+first-party — no Google, no script from anyone else's domain — and it lives in the same
+SQLite file as the sync data.
+
+**What a visitor sends:** an event name (`app_open`, `sub_add`, `view_change`, …), a few
+bucketed properties (category, currency, billing cycle — never a name, amount, date or
+note), and two random ids the browser generated for itself. **What it never sends:**
+subscription contents, sync keys, chat ids, or anything typed into a field. The server
+adds device / OS / browser buckets from the `User-Agent` and then throws the header away;
+IP addresses are used for rate limiting and never stored.
+
+Turning it off: **«آمار ناشناس استفاده»** in settings, or a browser with Do-Not-Track on —
+that is honoured without asking. Raw events are pruned after `ANALYTICS_RETENTION_DAYS`
+(180 by default); the daily rollups survive.
+
+The panel lives at **`/admin`** and asks for `ADMIN_TOKEN`. Set one on the server —
+`openssl rand -base64 32` — and leave it unset to switch the whole admin API off (it
+answers `503`). It shows live visitors, a daily trend, traffic sources, an
+open → add → sync → Telegram funnel, device/browser/OS splits, what people actually
+track (read from the synced spaces, not from events), an hour-of-day heatmap, top
+events, a live event feed, and server health.
+
+```bash
+ADMIN_TOKEN=$(openssl rand -base64 32)   # set this in the host's Environment tab
+```
+
 ## Data
 
 Everything lives in your browser (IndexedDB, database `eshterakino`). Clearing site data wipes it.
-No analytics, no accounts. With no sync server configured, nothing ever leaves the device.
+No accounts. With no sync server configured, subscription data never leaves the device — the
+anonymous usage counts above are the only thing that does, and the switch in settings stops them.
 
 ## License
 

@@ -1,3 +1,4 @@
+import { track } from './analytics'
 import { db } from './db'
 import type { Settings, Subscription } from './types'
 
@@ -46,6 +47,7 @@ export async function createSpace(settings: Settings): Promise<void> {
     deviceToken: data.deviceToken,
     shareUrl: undefined,
   })
+  track('sync_enable', { how: 'create' })
   await syncNow({ ...settings, syncKey: data.key, deviceToken: data.deviceToken })
 }
 
@@ -60,6 +62,7 @@ export async function joinSpace(settings: Settings, key: string): Promise<void> 
     deviceToken: data.deviceToken,
     shareUrl: undefined,
   })
+  track('sync_enable', { how: 'join' })
   await syncNow({ ...settings, syncKey: key.trim().toLowerCase(), deviceToken: data.deviceToken })
 }
 
@@ -108,6 +111,7 @@ export async function syncNow(settings: Settings): Promise<'ok' | 'fail'> {
     lastSyncAt = new Date().toISOString()
     return 'ok'
   } catch {
+    track('sync_fail')
     return 'fail'
   } finally {
     syncing = false
@@ -119,10 +123,12 @@ export async function createShare(settings: Settings): Promise<string> {
     method: 'POST',
   })) as { url: string }
   await db.settings.put({ ...settings, shareUrl: data.url })
+  track('share_create')
   return data.url
 }
 
 export async function removeShare(settings: Settings): Promise<void> {
   await call(settings.syncServer, '/api/share', settings.deviceToken, { method: 'DELETE' })
   await db.settings.put({ ...settings, shareUrl: undefined })
+  track('share_revoke')
 }

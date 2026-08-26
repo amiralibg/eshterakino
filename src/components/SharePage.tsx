@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CalendarX2 } from 'lucide-react'
 import { enrich } from '../hooks/useData'
+import { initAnalytics } from '../lib/analytics'
 import { countdownText, monthlyInToman, yearlyInToman } from '../lib/renewal'
 import { formatMoney } from '../lib/format'
 import { CATEGORY_COLORS, CATEGORY_LABELS, CURRENCY_LABELS, CYCLE_LABELS, DEFAULT_SETTINGS, type Subscription } from '../lib/types'
@@ -12,6 +13,8 @@ export default function SharePage({ shareId }: { shareId: string }) {
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
+    // a share visitor is a separate kind of visit — no local data, arrived from a link
+    initAnalytics({ kind: 'share' })
     fetch(`${SYNC_SERVER}/api/shared/${shareId}`)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => setSubs(d.subscriptions))

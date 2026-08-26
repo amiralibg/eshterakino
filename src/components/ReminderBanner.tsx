@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Bell } from 'lucide-react'
 import type { EnrichedSubscription } from '../hooks/useData'
 import { CATEGORY_COLORS } from '../lib/types'
+import { track } from '../lib/analytics'
 
 const DISMISS_KEY = 'eshterakino:dismissed-reminders'
 
@@ -24,12 +25,19 @@ export default function ReminderBanner({ subs }: { subs: EnrichedSubscription[] 
     [subs, dismissed],
   )
 
+  // fires once per distinct banner, not on every re-render
+  const shownCount = imminent.length
+  useEffect(() => {
+    if (shownCount > 0) track('reminder_shown', { count: shownCount })
+  }, [shownCount])
+
   if (imminent.length === 0) return null
 
   const dismissAll = () => {
     const next = [...dismissed, ...imminent.map((s) => s.uid)]
     setDismissed(next)
     sessionStorage.setItem(DISMISS_KEY, JSON.stringify(next))
+    track('reminder_dismiss', { count: imminent.length })
   }
 
   return (

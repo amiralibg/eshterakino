@@ -1,5 +1,11 @@
 import { useState } from 'react'
 import { Bell, Check, Copy, Link2, RefreshCw, RefreshCcwDot, Trash2, X } from 'lucide-react'
+import {
+  analyticsBlockedByBrowser,
+  analyticsEnabled,
+  setAnalyticsEnabled,
+  track,
+} from '../lib/analytics'
 import { db } from '../lib/db'
 import { parseTimes } from '../lib/reminderTimes'
 import { syncLiveRates } from '../lib/rates'
@@ -34,6 +40,7 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
   const [tgDraft, setTgDraft] = useState<string | null>(null)
   const [timesDraft, setTimesDraft] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  const [statsOn, setStatsOn] = useState(analyticsEnabled)
 
   if (!open) return null
 
@@ -72,6 +79,11 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
       reminderTimes: times.join(',') || settings.reminderTimes,
     }
     await db.settings.put(next)
+    // the chat id itself is never sent — only that a link now exists, and how
+    // many reminder times this space asked for
+    track(next.telegramChatId ? 'telegram_link' : 'telegram_unlink', {
+      times: times.length,
+    })
     setTgDraft(null)
     setTimesDraft(null)
     setSaved(true)
@@ -156,6 +168,38 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
               />
             </span>
           </button>
+
+          <div className="rounded-[var(--radius-control)] border border-line bg-canvas">
+            <button
+              role="switch"
+              aria-checked={statsOn}
+              disabled={analyticsBlockedByBrowser()}
+              onClick={() => {
+                setAnalyticsEnabled(!statsOn)
+                setStatsOn(!statsOn)
+              }}
+              className="flex w-full cursor-pointer items-center justify-between p-4 transition-colors hover:bg-raised/40 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
+            >
+              <span className="text-sm font-medium">آمار ناشناس استفاده</span>
+              <span
+                aria-hidden
+                className={`relative h-6.5 w-11 rounded-full transition-colors ${
+                  statsOn ? 'bg-accent' : 'bg-raised'
+                }`}
+              >
+                <span
+                  className={`absolute top-1 size-4.5 rounded-full transition-all ${
+                    statsOn ? 'right-1 bg-on-accent' : 'right-[1.375rem] bg-ink-38'
+                  }`}
+                />
+              </span>
+            </button>
+            <p className="border-t border-line px-4 py-3 text-[11px] leading-relaxed text-ink-38">
+              {analyticsBlockedByBrowser()
+                ? 'مرورگرت Do Not Track رو روشن کرده؛ هیچ آماری فرستاده نمی‌شه.'
+                : 'فقط شمارش صفحه‌ها و دکمه‌ها، بدون نام اشتراک، مبلغ یا هر چیزی که تایپ می‌کنی.'}
+            </p>
+          </div>
 
           <fieldset className="rounded-[var(--radius-card)] border border-line p-4">
             <legend className="px-2 text-xs font-medium text-ink-60">نرخ ارز</legend>

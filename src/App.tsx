@@ -9,6 +9,8 @@ import CalendarView from './components/CalendarView'
 import SubscriptionForm from './components/SubscriptionForm'
 import SettingsSheet from './components/SettingsSheet'
 import SharePage from './components/SharePage'
+import AdminPage from './components/admin/AdminPage'
+import { initAnalytics, track } from './lib/analytics'
 import { syncLiveRates } from './lib/rates'
 import { syncNow } from './lib/sync'
 import { DEFAULT_SETTINGS, type Subscription } from './lib/types'
@@ -16,6 +18,7 @@ import { DEFAULT_SETTINGS, type Subscription } from './lib/types'
 type View = 'dashboard' | 'list' | 'calendar'
 
 const shareMatch = window.location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)$/)
+const isAdmin = window.location.pathname === '/admin'
 
 const TABS: { id: View; label: string; icon: typeof LayoutGrid }[] = [
   { id: 'dashboard', label: 'داشبورد', icon: LayoutGrid },
@@ -32,6 +35,18 @@ export default function App() {
   const subs = useSubscriptions()
   const loadedSettings = useSettings()
   const settings = loadedSettings ?? DEFAULT_SETTINGS
+
+  // one visit event per load, with the shape of the library this person already has
+  const openedRef = useRef(false)
+  useEffect(() => {
+    if (openedRef.current || isAdmin || subs === undefined || !loadedSettings) return
+    openedRef.current = true
+    initAnalytics({
+      subs: subs.length,
+      synced: Boolean(loadedSettings.deviceToken),
+      telegram: Boolean(loadedSettings.telegramChatId),
+    })
+  }, [subs, loadedSettings])
 
   // pull live USD/EUR rates once per session unless the user set rates by hand
   const syncedRatesRef = useRef(false)
@@ -67,12 +82,19 @@ export default function App() {
   const openAdd = () => {
     setEditing(null)
     setFormOpen(true)
+    track('sub_form_open', { mode: 'add' })
   }
   const openEdit = (sub: EnrichedSubscription) => {
     setEditing(sub)
     setFormOpen(true)
+    track('sub_form_open', { mode: 'edit' })
+  }
+  const changeView = (next: View) => {
+    setView(next)
+    track('view_change', { view: next })
   }
 
+  if (isAdmin) return <AdminPage />
   if (shareMatch) return <SharePage shareId={shareMatch[1]} />
 
   return (
@@ -100,7 +122,10 @@ export default function App() {
             </div>
           </div>
           <button
-            onClick={() => setSettingsOpen(true)}
+            onClick={() => {
+              setSettingsOpen(true)
+              track('settings_open')
+            }}
             aria-label="تنظیمات"
             className="cursor-pointer rounded-full border border-line p-2.5 text-ink-60 transition-colors hover:border-line-strong hover:text-ink"
           >
@@ -148,7 +173,7 @@ export default function App() {
               return (
                 <button
                   key={t.id}
-                  onClick={() => setView(t.id)}
+                  onClick={() => changeView(t.id)}
                   aria-label={t.label}
                   aria-current={activeTab ? 'page' : undefined}
                   className={`flex cursor-pointer items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${

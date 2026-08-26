@@ -61,6 +61,16 @@
   --color-cat-fitness: #d97e57;
   --color-cat-other: #a39b8b;
 
+  /* chart series — a separate palette from the category hues above, because those
+     read fine as 10px dots but fail CVD separation as chart marks. Assigned in
+     this fixed order, never cycled; a 5th series folds into `chart-other`.
+     Validated for the dark surface with the dataviz palette checker. */
+  --color-chart-1: #ad7b33;
+  --color-chart-2: #479f7c;
+  --color-chart-3: #1976cb;
+  --color-chart-4: #a66da9;
+  --color-chart-other: #6f6a62;
+
   --radius-card: 16px;
   --radius-control: 10px;
 

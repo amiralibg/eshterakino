@@ -21,6 +21,10 @@ self.addEventListener('fetch', (event) => {
   const req = event.request
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return
 
+  // API responses are data, not pages: never cache them. Admin analytics in
+  // particular must not sit in the browser cache or be served stale offline.
+  if (new URL(req.url).pathname.startsWith('/api/')) return
+
   // hashed build output: immutable, cache forever
   if (req.url.includes('/assets/')) {
     event.respondWith(

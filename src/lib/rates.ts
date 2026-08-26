@@ -1,4 +1,5 @@
 import type { Settings } from './types'
+import { track } from './analytics'
 import { db } from './db'
 
 interface NerkhResponse {
@@ -25,12 +26,16 @@ export async function fetchLiveRates(): Promise<{ usd: number; eur: number } | n
 /** Fetch live rates and write them into settings. Returns false on failure. */
 export async function syncLiveRates(settings: Settings): Promise<boolean> {
   const rates = await fetchLiveRates()
-  if (!rates) return false
+  if (!rates) {
+    track('rates_live_fail')
+    return false
+  }
   await db.settings.put({
     ...settings,
     usdRate: rates.usd,
     eurRate: rates.eur,
     ratesUpdatedAt: new Date().toISOString(),
   })
+  track('rates_live_ok')
   return true
 }

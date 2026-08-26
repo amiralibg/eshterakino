@@ -7,6 +7,9 @@ services:
       BASE_URL: ${BASE_URL:-http://localhost:8080}
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-*}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      # /admin is locked behind this; unset means the admin API answers 503
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      ANALYTICS_RETENTION_DAYS: ${ANALYTICS_RETENTION_DAYS:-180}
     volumes:
       - eshterakino-data:/data
     networks: [eshterakino]

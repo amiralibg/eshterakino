@@ -4,6 +4,7 @@ import { DoranNlpInput } from '@doranjs/react'
 import { parseISO } from '../lib/renewal'
 import { formatNumber, parseUserNumber } from '../lib/format'
 import { saveSubscription } from '../lib/db'
+import { track } from '../lib/analytics'
 import Select from './Select'
 import {
   CATEGORY_LABELS,
@@ -75,6 +76,14 @@ export default function SubscriptionForm({ open, editing, persianDigits, onClose
   const submit = async () => {
     if (!canSave) return
     await saveSubscription({ ...form, name: form.name.trim() })
+    // buckets only — the name, amount and notes never leave the device
+    track(editing ? 'sub_edit' : 'sub_add', {
+      category: form.category,
+      currency: form.currency,
+      cycle: form.billingCycle,
+      status: form.status,
+      reminderDays: form.reminderDaysBefore,
+    })
     onClose()
   }
 
