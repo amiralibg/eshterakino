@@ -24,8 +24,6 @@ services:
     depends_on:
       server:
         condition: service_healthy
-    ports:
-      - "8080:80" # in Dokploy: remove this and attach the domain to web:80 instead
     networks: [eshterakino]
     restart: always
     logging:

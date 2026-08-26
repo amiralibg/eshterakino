@@ -26,3 +26,6 @@ server/.env
 *.njsproj
 *.sln
 *.sw?
+
+# local compose override (publishes 8080 for browser testing)
+docker-compose.override.yml
