@@ -3,7 +3,7 @@ import { Bell } from 'lucide-react'
 import type { EnrichedSubscription } from '../hooks/useData'
 import { CATEGORY_COLORS } from '../lib/types'
 
-const DISMISS_KEY = 'eshtrak-yar:dismissed-reminders'
+const DISMISS_KEY = 'eshterakino:dismissed-reminders'
 
 function readDismissed(): number[] {
   try {

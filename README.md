@@ -72,7 +72,7 @@ to the manual values in settings.
 
 ## Data
 
-Everything lives in your browser (IndexedDB, database `eshtrak-yar`). Clearing site data wipes it.
+Everything lives in your browser (IndexedDB, database `eshterakino`). Clearing site data wipes it.
 No analytics, no accounts, no server.
 
 ## License

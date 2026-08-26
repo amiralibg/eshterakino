@@ -6,7 +6,7 @@ class AppDB extends Dexie {
   settings!: Table<Settings, string>
 
   constructor() {
-    super('eshtrak-yar')
+    super('eshterakino')
     this.version(1).stores({
       subscriptions: '++id',
       settings: 'key',
