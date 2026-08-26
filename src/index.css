@@ -1,0 +1,126 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Estedad';
+  src: url('./assets/fonts/Estedad-VF.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: 'Estedad', ui-sans-serif, system-ui, sans-serif;
+
+  /* warm charcoal — no blue cast */
+  --color-canvas: #131110;
+  --color-surface: #1b1917;
+  --color-raised: #26221c;
+  --color-overlay: #2b261f;
+
+  --color-ink: #f3efe7;
+  --color-ink-60: rgb(243 239 231 / 0.6);
+  --color-ink-38: rgb(243 239 231 / 0.38);
+  --color-line: rgb(255 250 240 / 0.08);
+  --color-line-strong: rgb(255 250 240 / 0.16);
+
+  /* saffron — the single accent; actions, focus, imminent renewals */
+  --color-accent: #e8a33d;
+  --color-accent-strong: #f2b95c;
+  --color-accent-dim: rgb(232 163 61 / 0.12);
+  --color-on-accent: #241703;
+  --color-danger: #e5735f;
+
+  /* category hues — muted, warm-leaning, decorative only */
+  --color-cat-streaming: #d98ca4;
+  --color-cat-hosting: #b48ead;
+  --color-cat-software: #8fbf9f;
+  --color-cat-fitness: #d97e57;
+  --color-cat-other: #a39b8b;
+
+  --radius-card: 16px;
+  --radius-control: 10px;
+
+  --animate-pulse-glow: pulse-glow 2.6s ease-in-out infinite;
+}
+
+@keyframes pulse-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(232 163 61 / 0.18);
+  }
+  50% {
+    box-shadow: 0 0 22px 3px rgb(232 163 61 / 0.3);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100dvh;
+}
+
+.rise-in {
+  animation: rise-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* calendar page: bigger day cells, full-width grid */
+.calendar-page {
+  --doran-calendar-width: 100%;
+  --doran-day-size: 2.6rem;
+  --doran-day-font-size: 0.95rem;
+}
+@media (min-width: 640px) {
+  .calendar-page {
+    --doran-day-size: 3rem;
+    --doran-day-font-size: 1rem;
+  }
+}
+
+/* ---- Doran dark theming (overrides its root tokens) ---- */
+:root {
+  --doran-font-sans: var(--font-sans);
+  --doran-text: var(--color-ink);
+  --doran-text-muted: var(--color-ink-60);
+  --doran-text-subtle: var(--color-ink-38);
+  --doran-border: var(--color-line);
+  --doran-border-strong: var(--color-line-strong);
+  --doran-surface: var(--color-canvas);
+  --doran-surface-muted: var(--color-surface);
+  --doran-surface-raised: var(--color-raised);
+  --doran-primary: var(--color-accent);
+  --doran-primary-contrast: var(--color-on-accent);
+  --doran-primary-hover: var(--color-accent-strong);
+  --doran-primary-soft: var(--color-accent-dim);
+  --doran-focus-ring: 0 0 0 3px rgb(232 163 61 / 0.25);
+  --doran-calendar-bg: var(--color-surface);
+  --doran-calendar-border-color: transparent;
+  --doran-calendar-shadow: none;
+  --doran-day-color: var(--color-ink);
+  --doran-day-hover-bg: var(--color-raised);
+  --doran-day-today-color: var(--color-accent);
+  --doran-day-today-ring: 1px solid rgb(232 163 61 / 0.5);
+  --doran-day-selected-bg: var(--color-accent);
+  --doran-day-selected-color: var(--color-on-accent);
+  --doran-input-bg: var(--color-raised);
+  --doran-input-border-color: var(--color-line-strong);
+  --doran-input-radius: var(--radius-control);
+  --doran-sheet-bg: var(--color-surface);
+  --doran-sheet-backdrop: rgb(10 8 6 / 0.72);
+  --doran-placeholder-color: var(--color-ink-38);
+}

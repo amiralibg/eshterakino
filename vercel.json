@@ -1,0 +1,3 @@
+{
+  "rewrites": [{ "source": "/api/nerkh/:path*", "destination": "https://live.nerkh.io/api/:path*" }]
+}
