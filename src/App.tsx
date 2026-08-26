@@ -77,7 +77,7 @@ export default function App() {
 
   return (
     <DoranProvider locale="fa-IR">
-      <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 pb-28 pt-6 sm:pt-10">
+      <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 pb-40 pt-6 sm:pb-28 sm:pt-10">
         <header className="mb-8 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <span
