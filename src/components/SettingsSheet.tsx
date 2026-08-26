@@ -57,20 +57,26 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
   const tgValue = tgDraft ?? settings.telegramChatId ?? ''
   const timesValue = timesDraft ?? settings.reminderTimes ?? '09:00'
   const times = parseTimes(timesValue)
+  // typed text that parses to nothing — nothing readable to save
+  const timesInvalid = timesDraft !== null && times.length === 0
   const chatDirty =
     (tgDraft !== null && tgDraft.trim() !== (settings.telegramChatId ?? '')) ||
     (timesDraft !== null && timesDraft.trim() !== (settings.reminderTimes ?? '09:00'))
 
   const saveChatSettings = async () => {
-    await db.settings.put({
+    // store the canonical badge list, not the raw text, and push to the server
+    // right away so the dispatcher picks the new times up on the next minute
+    const next = {
       ...settings,
       telegramChatId: tgValue.trim() || undefined,
-      reminderTimes: timesValue.trim() || undefined,
-    })
+      reminderTimes: times.join(',') || settings.reminderTimes,
+    }
+    await db.settings.put(next)
     setTgDraft(null)
     setTimesDraft(null)
     setSaved(true)
     setTimeout(() => setSaved(false), 1500)
+    void syncNow(next)
   }
 
   const run = async (fn: () => Promise<void>) => {
@@ -340,6 +346,11 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
                       ))}
                     </div>
                   )}
+                  {timesInvalid && (
+                    <p role="alert" className="mt-2 text-[11px] text-danger">
+                      هیچ ساعت خوانایی پیدا نشد — مثلاً ۹ یا ۱۶:۳۰ بنویس.
+                    </p>
+                  )}
                   <p className="mt-2 text-[11px] leading-relaxed text-ink-38">
                     هر روز سر این ساعت‌ها یادآوری می‌گیری — هر فرمتی راحت باشه می‌فهمیم؛ هر عدد
                     خوانا یک یادآوری جدیده.
@@ -348,7 +359,7 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
 
                 <button
                   type="button"
-                  disabled={!chatDirty || busy}
+                  disabled={!chatDirty || timesInvalid || busy}
                   onClick={() => void run(saveChatSettings)}
                   className={
                     chatDirty
