@@ -143,6 +143,11 @@ body {
   --doran-primary-hover: var(--color-accent-strong);
   --doran-primary-soft: var(--color-accent-dim);
   --doran-focus-ring: 0 0 0 3px rgb(232 163 61 / 0.25);
+  /* the NLP input defaults to a fixed 22rem, which leaves the date field
+     narrower than every other field in the form. Tailwind's `w-full` can't
+     fix it: utilities live in @layer utilities, and Doran's unlayered rule
+     wins over any layered one regardless of order. */
+  --doran-nlp-width: 100%;
   --doran-calendar-bg: var(--color-surface);
   --doran-calendar-border-color: transparent;
   --doran-calendar-shadow: none;

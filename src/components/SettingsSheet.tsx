@@ -146,60 +146,28 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
             </p>
           )}
 
-          <button
-            role="switch"
-            aria-checked={settings.persianDigits}
-            onClick={() =>
+          <ToggleRow
+            label="نمایش اعداد فارسی"
+            checked={settings.persianDigits}
+            onToggle={() =>
               void db.settings.put({ ...settings, persianDigits: !settings.persianDigits })
             }
-            className="flex w-full cursor-pointer items-center justify-between rounded-[var(--radius-control)] border border-line bg-canvas p-4 transition-colors hover:border-line-strong"
-          >
-            <span className="text-sm font-medium">نمایش اعداد فارسی</span>
-            <span
-              aria-hidden
-              className={`relative h-6.5 w-11 rounded-full transition-colors ${
-                settings.persianDigits ? 'bg-accent' : 'bg-raised'
-              }`}
-            >
-              <span
-                className={`absolute top-1 size-4.5 rounded-full transition-all ${
-                  settings.persianDigits ? 'right-1 bg-on-accent' : 'right-[1.375rem] bg-ink-38'
-                }`}
-              />
-            </span>
-          </button>
+          />
 
-          <div className="rounded-[var(--radius-control)] border border-line bg-canvas">
-            <button
-              role="switch"
-              aria-checked={statsOn}
-              disabled={analyticsBlockedByBrowser()}
-              onClick={() => {
-                setAnalyticsEnabled(!statsOn)
-                setStatsOn(!statsOn)
-              }}
-              className="flex w-full cursor-pointer items-center justify-between p-4 transition-colors hover:bg-raised/40 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
-            >
-              <span className="text-sm font-medium">آمار ناشناس استفاده</span>
-              <span
-                aria-hidden
-                className={`relative h-6.5 w-11 rounded-full transition-colors ${
-                  statsOn ? 'bg-accent' : 'bg-raised'
-                }`}
-              >
-                <span
-                  className={`absolute top-1 size-4.5 rounded-full transition-all ${
-                    statsOn ? 'right-1 bg-on-accent' : 'right-[1.375rem] bg-ink-38'
-                  }`}
-                />
-              </span>
-            </button>
-            <p className="border-t border-line px-4 py-3 text-[11px] leading-relaxed text-ink-38">
-              {analyticsBlockedByBrowser()
+          <ToggleRow
+            label="آمار ناشناس استفاده"
+            checked={statsOn}
+            disabled={analyticsBlockedByBrowser()}
+            onToggle={() => {
+              setAnalyticsEnabled(!statsOn)
+              setStatsOn(!statsOn)
+            }}
+            note={
+              analyticsBlockedByBrowser()
                 ? 'مرورگرت Do Not Track رو روشن کرده؛ هیچ آماری فرستاده نمی‌شه.'
-                : 'فقط شمارش صفحه‌ها و دکمه‌ها، بدون نام اشتراک، مبلغ یا هر چیزی که تایپ می‌کنی.'}
-            </p>
-          </div>
+                : 'فقط شمارش صفحه‌ها و دکمه‌ها، بدون نام اشتراک، مبلغ یا هر چیزی که تایپ می‌کنی.'
+            }
+          />
 
           <fieldset className="rounded-[var(--radius-card)] border border-line p-4">
             <legend className="px-2 text-xs font-medium text-ink-60">نرخ ارز</legend>
@@ -492,6 +460,53 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
           </p>
         </div>
       </div>
+    </div>
+  )
+}
+
+/** One settings switch. Both rows share this so the border, padding and height
+    stay identical whether or not the row carries an explanation underneath. */
+function ToggleRow({
+  label,
+  checked,
+  onToggle,
+  note,
+  disabled,
+}: {
+  label: string
+  checked: boolean
+  onToggle: () => void
+  note?: string
+  disabled?: boolean
+}) {
+  return (
+    <div className="overflow-hidden rounded-[var(--radius-control)] border border-line bg-canvas transition-colors has-[button:hover]:border-line-strong">
+      <button
+        role="switch"
+        aria-checked={checked}
+        disabled={disabled}
+        onClick={onToggle}
+        className="flex w-full cursor-pointer items-center justify-between p-4 transition-colors disabled:cursor-default disabled:opacity-60"
+      >
+        <span className="text-sm font-medium">{label}</span>
+        <span
+          aria-hidden
+          className={`relative h-6.5 w-11 rounded-full transition-colors ${
+            checked ? 'bg-accent' : 'bg-raised'
+          }`}
+        >
+          <span
+            className={`absolute top-1 size-4.5 rounded-full transition-all ${
+              checked ? 'right-1 bg-on-accent' : 'right-[1.375rem] bg-ink-38'
+            }`}
+          />
+        </span>
+      </button>
+      {note && (
+        <p className="border-t border-line px-4 py-3 text-[11px] leading-relaxed text-ink-38">
+          {note}
+        </p>
+      )}
     </div>
   )
 }
