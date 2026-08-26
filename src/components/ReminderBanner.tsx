@@ -5,29 +5,29 @@ import { CATEGORY_COLORS } from '../lib/types'
 
 const DISMISS_KEY = 'eshterakino:dismissed-reminders'
 
-function readDismissed(): number[] {
+function readDismissed(): string[] {
   try {
-    return JSON.parse(sessionStorage.getItem(DISMISS_KEY) ?? '[]') as number[]
+    return JSON.parse(sessionStorage.getItem(DISMISS_KEY) ?? '[]') as string[]
   } catch {
     return []
   }
 }
 
 export default function ReminderBanner({ subs }: { subs: EnrichedSubscription[] }) {
-  const [dismissed, setDismissed] = useState<number[]>(readDismissed)
+  const [dismissed, setDismissed] = useState<string[]>(readDismissed)
 
   const imminent = useMemo(
     () =>
       subs
         .filter((s) => s.status === 'active')
-        .filter((s) => s.daysLeft <= s.reminderDaysBefore && !dismissed.includes(s.id)),
+        .filter((s) => s.daysLeft <= s.reminderDaysBefore && !dismissed.includes(s.uid)),
     [subs, dismissed],
   )
 
   if (imminent.length === 0) return null
 
   const dismissAll = () => {
-    const next = [...dismissed, ...imminent.map((s) => s.id)]
+    const next = [...dismissed, ...imminent.map((s) => s.uid)]
     setDismissed(next)
     sessionStorage.setItem(DISMISS_KEY, JSON.stringify(next))
   }
@@ -53,7 +53,7 @@ export default function ReminderBanner({ subs }: { subs: EnrichedSubscription[] 
       </div>
       <ul className="space-y-2">
         {imminent.map((s) => (
-          <li key={s.id} className="flex items-center justify-between text-sm">
+          <li key={s.uid} className="flex items-center justify-between text-sm">
             <span className="flex items-center gap-2">
               <span
                 aria-hidden

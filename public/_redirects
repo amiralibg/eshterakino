@@ -1,1 +1,2 @@
 /api/nerkh/* https://live.nerkh.io/api/:splat 200!
+/* /index.html 200

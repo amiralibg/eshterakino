@@ -16,19 +16,39 @@ class AppDB extends Dexie {
 
 export const db = new AppDB()
 
+/** assign sync identity to legacy records that predate sync */
+export async function migrateSubscriptions(): Promise<void> {
+  const legacy = await db.subscriptions.filter((s) => !s.uid).toArray()
+  if (legacy.length === 0) return
+  await db.subscriptions.bulkPut(
+    legacy.map((s) => ({ ...s, uid: crypto.randomUUID(), updatedAt: Date.now() })),
+  )
+}
+
 export async function ensureSettings(): Promise<void> {
   const existing = await db.settings.get('app')
   if (!existing) await db.settings.put(DEFAULT_SETTINGS)
+  else if (!existing.syncServer)
+    await db.settings.put({ ...DEFAULT_SETTINGS, ...existing })
 }
 
 export async function saveSubscription(sub: Subscription): Promise<number> {
-  if (sub.id != null) {
-    await db.subscriptions.put(sub)
-    return sub.id
+  // callers may pass enriched records (renewal/daysLeft are derived, never stored)
+  const { renewal: _r, daysLeft: _d, ...base } = sub as Subscription & Record<string, unknown>
+  const record: Subscription = {
+    ...(base as Subscription),
+    uid: base.uid ?? crypto.randomUUID(),
+    updatedAt: Date.now(),
   }
-  return db.subscriptions.add({ ...sub, id: undefined })
+  if (record.id != null) {
+    await db.subscriptions.put(record)
+    return record.id
+  }
+  return db.subscriptions.add(record)
 }
 
-export async function deleteSubscription(id: number): Promise<void> {
-  await db.subscriptions.delete(id)
+/** tombstone instead of hard delete, so sync can propagate the removal */
+export async function deleteSubscription(sub: Subscription): Promise<void> {
+  if (sub.id == null) return
+  await db.subscriptions.put({ ...sub, deleted: true, updatedAt: Date.now() })
 }

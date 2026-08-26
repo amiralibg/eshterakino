@@ -26,6 +26,8 @@ interface Props {
 
 function blank(): Subscription {
   return {
+    uid: crypto.randomUUID(),
+    updatedAt: Date.now(),
     name: '',
     category: 'streaming',
     amount: 0,

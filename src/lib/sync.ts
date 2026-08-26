@@ -1,0 +1,113 @@
+import { db } from './db'
+import type { Settings, Subscription } from './types'
+
+export const DEFAULT_SYNC_SERVER = import.meta.env.VITE_SYNC_URL ?? 'http://localhost:8000'
+
+let lastSyncAt: string | null = null
+let syncing = false
+
+export function getLastSyncAt(): string | null {
+  return lastSyncAt
+}
+
+function stripLocalIds(subs: Subscription[]): Subscription[] {
+  return subs.map(({ id: _id, ...rest }) => {
+    const extra = rest as Record<string, unknown>
+    delete extra.renewal
+    delete extra.daysLeft
+    return rest
+  })
+}
+
+async function call(
+  base: string,
+  path: string,
+  token: string | undefined,
+  init?: RequestInit,
+): Promise<unknown> {
+  const res = await fetch(`${base}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  })
+  if (!res.ok) throw new Error(`${path} → ${res.status}`)
+  return res.json()
+}
+
+export async function createSpace(settings: Settings): Promise<void> {
+  const data = (await call(settings.syncServer, '/api/spaces', undefined, {
+    method: 'POST',
+  })) as { key: string; deviceToken: string }
+  await db.settings.put({
+    ...settings,
+    syncKey: data.key,
+    deviceToken: data.deviceToken,
+    shareUrl: undefined,
+  })
+  await syncNow({ ...settings, syncKey: data.key, deviceToken: data.deviceToken })
+}
+
+export async function joinSpace(settings: Settings, key: string): Promise<void> {
+  const data = (await call(settings.syncServer, '/api/devices', undefined, {
+    method: 'POST',
+    body: JSON.stringify({ key: key.trim() }),
+  })) as { deviceToken: string }
+  await db.settings.put({
+    ...settings,
+    syncKey: key.trim().toLowerCase(),
+    deviceToken: data.deviceToken,
+    shareUrl: undefined,
+  })
+  await syncNow({ ...settings, syncKey: key.trim().toLowerCase(), deviceToken: data.deviceToken })
+}
+
+/**
+ * Push the full local state, get the merged truth back, replace local state.
+ * The server merges by uid with last-write-wins, so conflicts resolve themselves.
+ */
+export async function syncNow(settings: Settings): Promise<'ok' | 'fail'> {
+  if (!settings.deviceToken || syncing) return 'fail'
+  syncing = true
+  try {
+    const local = await db.subscriptions.toArray()
+    const data = (await call(settings.syncServer, '/api/subscriptions', settings.deviceToken, {
+      method: 'PUT',
+      body: JSON.stringify({
+        subscriptions: stripLocalIds(local),
+        telegramChatId: settings.telegramChatId ?? '',
+      }),
+    })) as { subscriptions: Subscription[] }
+
+    const localByUid = new Map(local.map((s) => [s.uid, s]))
+    const merged = data.subscriptions.map((s) => {
+      const own = localByUid.get(s.uid)
+      return own ? { ...s, id: own.id } : s
+    })
+    await db.transaction('rw', db.subscriptions, async () => {
+      await db.subscriptions.clear()
+      await db.subscriptions.bulkPut(merged)
+    })
+
+    lastSyncAt = new Date().toISOString()
+    return 'ok'
+  } catch {
+    return 'fail'
+  } finally {
+    syncing = false
+  }
+}
+
+export async function createShare(settings: Settings): Promise<string> {
+  const data = (await call(settings.syncServer, '/api/share', settings.deviceToken, {
+    method: 'POST',
+  })) as { url: string }
+  await db.settings.put({ ...settings, shareUrl: data.url })
+  return data.url
+}
+
+export async function removeShare(settings: Settings): Promise<void> {
+  await call(settings.syncServer, '/api/share', settings.deviceToken, { method: 'DELETE' })
+  await db.settings.put({ ...settings, shareUrl: undefined })
+}

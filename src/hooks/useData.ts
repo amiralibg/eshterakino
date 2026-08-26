@@ -4,14 +4,13 @@ import type { Settings, Subscription } from '../lib/types'
 import { daysUntil, upcomingRenewal } from '../lib/renewal'
 
 export interface EnrichedSubscription extends Subscription {
-  id: number
   renewal: ReturnType<typeof upcomingRenewal>
   daysLeft: number
 }
 
 export function enrich(subs: Subscription[]): EnrichedSubscription[] {
   return subs
-    .filter((s): s is Subscription & { id: number } => s.id != null)
+    .filter((s) => !s.deleted)
     .map((s) => {
       const renewal = upcomingRenewal(s)
       return { ...s, renewal, daysLeft: daysUntil(renewal) }

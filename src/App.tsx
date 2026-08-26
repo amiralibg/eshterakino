@@ -8,10 +8,14 @@ import ListView from './components/ListView'
 import CalendarView from './components/CalendarView'
 import SubscriptionForm from './components/SubscriptionForm'
 import SettingsSheet from './components/SettingsSheet'
+import SharePage from './components/SharePage'
 import { syncLiveRates } from './lib/rates'
+import { syncNow } from './lib/sync'
 import { DEFAULT_SETTINGS, type Subscription } from './lib/types'
 
 type View = 'dashboard' | 'list' | 'calendar'
+
+const shareMatch = window.location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)$/)
 
 const TABS: { id: View; label: string; icon: typeof LayoutGrid }[] = [
   { id: 'dashboard', label: 'داشبورد', icon: LayoutGrid },
@@ -30,11 +34,34 @@ export default function App() {
   const settings = loadedSettings ?? DEFAULT_SETTINGS
 
   // pull live USD/EUR rates once per session unless the user set rates by hand
-  const syncedRef = useRef(false)
+  const syncedRatesRef = useRef(false)
   useEffect(() => {
-    if (syncedRef.current || !loadedSettings || loadedSettings.manualRates) return
-    syncedRef.current = true
+    if (syncedRatesRef.current || !loadedSettings || loadedSettings.manualRates) return
+    syncedRatesRef.current = true
     void syncLiveRates(loadedSettings)
+  }, [loadedSettings])
+
+  // cross-device sync: on load, after every local change (debounced), and every 5 minutes.
+  // signature guard prevents sync → re-render → sync loops when nothing actually changed
+  const lastSyncedSig = useRef<string | null>(null)
+  useEffect(() => {
+    if (!loadedSettings?.deviceToken) return
+    const sig =
+      subs === undefined ? 'loading' : JSON.stringify(subs.map((s) => [s.uid, s.updatedAt]))
+    if (sig === lastSyncedSig.current) return
+    const t = setTimeout(() => {
+      void syncNow(loadedSettings).then((ok) => {
+        if (ok === 'ok') lastSyncedSig.current = sig
+      })
+    }, 1200)
+    return () => clearTimeout(t)
+  }, [loadedSettings, subs])
+
+  // periodic pull so remote changes from other devices arrive
+  useEffect(() => {
+    if (!loadedSettings?.deviceToken) return
+    const iv = setInterval(() => void syncNow(loadedSettings), 60_000)
+    return () => clearInterval(iv)
   }, [loadedSettings])
 
   const openAdd = () => {
@@ -45,6 +72,8 @@ export default function App() {
     setEditing(sub)
     setFormOpen(true)
   }
+
+  if (shareMatch) return <SharePage shareId={shareMatch[1]} />
 
   return (
     <DoranProvider locale="fa-IR">
@@ -120,6 +149,7 @@ export default function App() {
                 <button
                   key={t.id}
                   onClick={() => setView(t.id)}
+                  aria-label={t.label}
                   aria-current={activeTab ? 'page' : undefined}
                   className={`flex cursor-pointer items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
                     activeTab

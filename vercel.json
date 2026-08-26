@@ -1,3 +1,6 @@
 {
-  "rewrites": [{ "source": "/api/nerkh/:path*", "destination": "https://live.nerkh.io/api/:path*" }]
+  "rewrites": [
+    { "source": "/api/nerkh/:path*", "destination": "https://live.nerkh.io/api/:path*" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
 }

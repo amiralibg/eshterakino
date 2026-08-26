@@ -23,8 +23,8 @@ and a reminder before every charge, not after.
 
 Streaming, hosting, domains, gym, SaaS — recurring charges pile up quietly. اشتراکینو puts every
 subscription in one place, shows what each costs you per month and per year, and warns you *before*
-the money leaves your account. Everything is stored on-device, so there is no server, no account,
-and nothing to leak.
+the money leaves your account. Everything is stored on-device first — no account, nothing to leak.
+Sync is opt-in through your own server.
 
 ## Features
 
@@ -40,6 +40,11 @@ and nothing to leak.
   normalized to toman, with manual override if you prefer your own rate
 - **Persian-first** — full RTL, Vazirmatn-free (Estedad variable font, self-hosted), Persian or
   Latin digits toggle, dark warm theme
+- **Cross-device sync** (optional) — an 8-character space key links all your devices; the app
+  stays fully usable with sync off
+- **Telegram reminders** (optional) — a daily bot message before near renewals; impossible
+  client-side, which is the whole point of the server
+- **Shareable lists** — an anonymous read-only link per space, for splitting a family Netflix bill
 
 ## Stack
 
@@ -49,7 +54,8 @@ and nothing to leak.
 | Styling    | Tailwind CSS v4, single saffron accent on warm charcoal        |
 | Dates      | [`@doranjs/core`](https://github.com/amiralibg/Doran) — Solar Hijri engine |
 | Date input | `@doranjs/react` NLP input + calendar components               |
-| Storage    | Dexie.js (IndexedDB) — zero backend                            |
+| Storage    | Dexie.js (IndexedDB) — local-first, zero backend required       |
+| Sync server | Express + `node:sqlite` + node-cron (in `server/`)            |
 | Font       | [Estedad](https://github.com/aminabedi68/Estedad) variable, bundled |
 
 ## Run it
@@ -70,10 +76,60 @@ Deploys as a static site to Vercel or Netlify in one command. The `vercel.json` 
 sends no CORS header. Without the proxy the app still works — live rates just fall back
 to the manual values in settings.
 
+## Sync server
+
+The app is local-first; the server only adds sync, Telegram reminders, and share links.
+It stores one JSON blob per *space* (SQLite) — no accounts, no per-user tables.
+
+```bash
+cd server
+cp .env.example .env    # set ALLOWED_ORIGIN, TELEGRAM_BOT_TOKEN, …
+npm install
+npm run dev             # http://localhost:8000
+```
+
+Point the app at it via «آدرس سرور همگام‌سازی» in settings (or `VITE_SYNC_URL` at build time),
+then:
+
+1. **ساخت فضای تازه** on your main device — you get an 8-char key
+2. Enter the key under **کلید فضای موجود** on every other device
+3. For Telegram: message your bot `/start`, paste the chat id it replies with into settings
+
+Sync is full-state push + last-write-wins merge by `uid`; deletes are tombstones. An empty
+push from a freshly-joined device can never wipe a space. Share links (`/s/:id`) are
+read-only and revocable from settings. Reminders run on a daily cron (`REMINDER_CRON`,
+run the container with `TZ=Asia/Tehran`).
+
+Docker: `server/Dockerfile` (healthcheck on `/health`).
+
+## Ship it with Docker
+
+One compose file ships everything — the site and the sync server behind a single
+origin (nginx proxies `/api/*` to the server, so there is no CORS and only one
+domain to configure):
+
+```bash
+docker compose up --build -d        # → http://localhost:8080
+```
+
+For the real deployment (Dokploy or any Swarm/Compose host), set env vars in the
+host's Environment tab — never in the file:
+
+| Var                  | Example                          | Purpose                              |
+| -------------------- | -------------------------------- | ------------------------------------ |
+| `BASE_URL`           | `https://eshterakino.amiralibg.xyz` | public web URL, used in share links |
+| `TELEGRAM_BOT_TOKEN` | from @BotFather                  | enables daily reminders              |
+| `REMINDER_CRON`      | `0 9 * * *`                      | reminder time (container runs `TZ=Asia/Tehran`) |
+| `ALLOWED_ORIGIN`     | `*` or your domain               | CORS, only needed for cross-origin setups |
+
+In Dokploy: create a **Compose** service from this repo, attach a domain to the
+`web` service on port 80, and remove the `8080:80` port mapping. SQLite persists
+in the `eshterakino-data` volume.
+
 ## Data
 
 Everything lives in your browser (IndexedDB, database `eshterakino`). Clearing site data wipes it.
-No analytics, no accounts, no server.
+No analytics, no accounts. With no sync server configured, nothing ever leaves the device.
 
 ## License
 

@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# sync server local state
+server/eshterakino.db*
+server/.env
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

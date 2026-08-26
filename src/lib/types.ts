@@ -5,6 +5,12 @@ export type Status = 'active' | 'paused' | 'cancelled'
 
 export interface Subscription {
   id?: number
+  /** sync identity — stable across devices */
+  uid: string
+  /** last-write-wins timestamp for sync */
+  updatedAt: number
+  /** tombstone for sync; purged records stay until all devices have seen the deletion */
+  deleted?: boolean
   name: string
   category: Category
   amount: number
@@ -26,7 +32,18 @@ export interface Settings {
   /** true once the user edits a rate by hand; live sync then stops touching it */
   manualRates: boolean
   ratesUpdatedAt?: string
+  /** base url of the sync server */
+  syncServer: string
+  /** space key — enter it on another device to share the list */
+  syncKey?: string
+  /** this device's auth token for the sync server */
+  deviceToken?: string
+  telegramChatId?: string
+  shareUrl?: string
+  lastSyncAt?: string
 }
+
+const DEFAULT_SYNC_SERVER = import.meta.env.VITE_SYNC_URL ?? 'http://localhost:8000'
 
 export const DEFAULT_SETTINGS: Settings = {
   key: 'app',
@@ -34,6 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   usdRate: 110_000,
   eurRate: 120_000,
   manualRates: false,
+  syncServer: DEFAULT_SYNC_SERVER,
 }
 
 export const CATEGORY_LABELS: Record<Category, string> = {

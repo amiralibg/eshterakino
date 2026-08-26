@@ -19,7 +19,7 @@ const statusTone: Record<Status, string> = {
 }
 
 export default function ListView({ subs, persianDigits, onEdit }: Props) {
-  const [confirmingId, setConfirmingId] = useState<number | null>(null)
+  const [confirmingId, setConfirmingId] = useState<string | null>(null)
 
   if (subs.length === 0) {
     return (
@@ -46,7 +46,7 @@ export default function ListView({ subs, persianDigits, onEdit }: Props) {
     <ul className="space-y-3">
       {subs.map((s, i) => (
         <li
-          key={s.id}
+          key={s.uid}
           style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}
           className={`rise-in group rounded-[var(--radius-card)] border border-line bg-surface p-4 transition-colors hover:border-line-strong ${
             s.status === 'active' && s.daysLeft <= s.reminderDaysBefore
@@ -86,16 +86,16 @@ export default function ListView({ subs, persianDigits, onEdit }: Props) {
             )}
           </div>
 
-          {(s.notes || confirmingId === s.id) && (
+          {(s.notes || confirmingId === s.uid) && (
             <p className="mt-2 border-t border-line pt-2 text-xs text-ink-60">{s.notes}</p>
           )}
 
-          {confirmingId === s.id ? (
+          {confirmingId === s.uid ? (
             <div className="mt-3 flex items-center gap-2 text-xs">
               <span className="text-danger">حذف بشه؟</span>
               <button
                 onClick={() => {
-                  void deleteSubscription(s.id)
+                  void deleteSubscription(s)
                   setConfirmingId(null)
                 }}
                 className="cursor-pointer rounded-full bg-danger/15 px-3 py-1 font-bold text-danger"
@@ -119,7 +119,7 @@ export default function ListView({ subs, persianDigits, onEdit }: Props) {
                 <Pencil className="size-4" />
               </button>
               <button
-                onClick={() => setConfirmingId(s.id)}
+                onClick={() => setConfirmingId(s.uid)}
                 aria-label={`حذف ${s.name}`}
                 className="cursor-pointer rounded-full p-1.5 text-ink-60 transition-colors hover:bg-raised hover:text-danger"
               >

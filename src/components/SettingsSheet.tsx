@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { RefreshCw, X } from 'lucide-react'
+import { Check, Copy, Link2, RefreshCw, RefreshCcwDot, Trash2, X } from 'lucide-react'
 import { db } from '../lib/db'
 import { syncLiveRates } from '../lib/rates'
+import { createShare, createSpace, getLastSyncAt, joinSpace, removeShare, syncNow } from '../lib/sync'
 import { formatNumber, parseUserNumber } from '../lib/format'
 import type { Settings } from '../lib/types'
 
@@ -14,13 +15,26 @@ interface Props {
 const inputCls =
   'w-full rounded-[var(--radius-control)] border border-line-strong bg-canvas px-3 py-2.5 text-sm text-ink outline-none transition-shadow focus-visible:border-accent/60 focus-visible:shadow-[0_0_0_3px_rgb(232_163_61/0.18)]'
 
+const smallBtn =
+  'flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong px-3 py-1.5 text-xs font-medium text-ink-60 transition-colors hover:border-accent/50 hover:text-accent disabled:opacity-50 disabled:hover:border-line-strong disabled:hover:text-ink-60'
+
 export default function SettingsSheet({ open, settings, onClose }: Props) {
   const [syncing, setSyncing] = useState(false)
   const [syncFailed, setSyncFailed] = useState(false)
   const [usdText, setUsdText] = useState<string | null>(null)
   const [eurText, setEurText] = useState<string | null>(null)
+  const [joinKey, setJoinKey] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState<string | null>(null)
 
   if (!open) return null
+
+  const copy = async (text: string, tag: string) => {
+    await navigator.clipboard.writeText(text)
+    setCopied(tag)
+    setTimeout(() => setCopied(null), 1500)
+  }
 
   const sync = async () => {
     setSyncing(true)
@@ -33,9 +47,27 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
   const setManualRate = (patch: Partial<Settings>) =>
     void db.settings.put({ ...settings, ...patch, manualRates: true })
 
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await fn()
+    } catch {
+      setError('اتصال به سرور ممکن نشد.')
+    }
+    setBusy(false)
+  }
+
   const updated = settings.ratesUpdatedAt
     ? new Intl.DateTimeFormat('fa-IR', { dateStyle: 'short', timeStyle: 'short' }).format(
         new Date(settings.ratesUpdatedAt),
+      )
+    : null
+
+  const lastSync = getLastSyncAt()
+  const lastSyncText = lastSync
+    ? new Intl.DateTimeFormat('fa-IR', { dateStyle: 'short', timeStyle: 'short' }).format(
+        new Date(lastSync),
       )
     : null
 
@@ -50,7 +82,7 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label="تنظیمات"
-        className="rise-in relative w-full max-w-md rounded-t-[var(--radius-card)] border border-line bg-surface p-6 sm:rounded-[var(--radius-card)]"
+        className="rise-in relative max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-[var(--radius-card)] border border-line bg-surface p-6 sm:rounded-[var(--radius-card)]"
       >
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-xl font-extrabold">تنظیمات</h2>
@@ -64,6 +96,12 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
         </div>
 
         <div className="space-y-6">
+          {error && (
+            <p role="alert" className="rounded-[var(--radius-control)] bg-danger/10 p-3 text-xs text-danger">
+              {error}
+            </p>
+          )}
+
           <button
             role="switch"
             aria-checked={settings.persianDigits}
@@ -97,12 +135,7 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
                     ? `نرخ لحظه‌ای نرخ‌آیو · آخرین به‌روزرسانی ${updated}`
                     : 'نرخ لحظه‌ای از نرخ‌آیو گرفته می‌شود.'}
               </p>
-              <button
-                type="button"
-                onClick={() => void sync()}
-                disabled={syncing}
-                className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong px-3 py-1.5 text-xs font-medium text-ink-60 transition-colors hover:border-accent/50 hover:text-accent disabled:opacity-50"
-              >
+              <button type="button" onClick={() => void sync()} disabled={syncing} className={smallBtn}>
                 <RefreshCw className={`size-3.5 ${syncing ? 'animate-spin' : ''}`} aria-hidden />
                 {syncing ? 'در حال دریافت…' : 'نرخ لحظه‌ای'}
               </button>
@@ -152,8 +185,173 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
             </div>
           </fieldset>
 
+          <fieldset className="rounded-[var(--radius-card)] border border-line p-4">
+            <legend className="px-2 text-xs font-medium text-ink-60">همگام‌سازی بین دستگاه‌ها</legend>
+
+            {!settings.deviceToken ? (
+              <div className="space-y-3">
+                <p className="text-xs leading-relaxed text-ink-38">
+                  با ساخت یک فضای همگام‌سازی، اشتراک‌هات بین همه دستگاه‌هات یکی می‌مونه. روی
+                  دستگاه بعدی فقط کلید رو وارد کن.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void run(() => createSpace(settings))}
+                    className={smallBtn}
+                  >
+                    <RefreshCcwDot className="size-3.5" aria-hidden />
+                    ساخت فضای تازه
+                  </button>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    value={joinKey}
+                    onChange={(e) => setJoinKey(e.target.value)}
+                    placeholder="کلید فضای موجود…"
+                    className={inputCls}
+                    dir="ltr"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy || joinKey.trim().length < 4}
+                    onClick={() => void run(() => joinSpace(settings, joinKey))}
+                    className={`${smallBtn} self-stretch justify-center`}
+                  >
+                    پیوستن
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-line bg-canvas p-3">
+                  <div className="min-w-0">
+                    <p className="text-xs text-ink-38">کلید فضای شما</p>
+                    <p dir="ltr" className="text-sm font-bold tracking-widest">
+                      {settings.syncKey}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void copy(settings.syncKey ?? '', 'key')}
+                    className={smallBtn}
+                  >
+                    {copied === 'key' ? (
+                      <Check className="size-3.5 text-accent" aria-hidden />
+                    ) : (
+                      <Copy className="size-3.5" aria-hidden />
+                    )}
+                    {copied === 'key' ? 'کپی شد' : 'کپی'}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 text-xs text-ink-38">
+                  <span>
+                    {lastSyncText ? `آخرین همگام‌سازی: ${lastSyncText}` : 'هنوز همگام نشده'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void run(() => syncNow(settings).then(() => {}))}
+                    className={smallBtn}
+                  >
+                    <RefreshCw className="size-3.5" aria-hidden />
+                    همگام‌سازی کن
+                  </button>
+                </div>
+
+                <div>
+                  <label htmlFor="tg-chat" className="mb-2 block text-xs text-ink-60">
+                    شناسه چت تلگرام (برای یادآوری روزانه)
+                  </label>
+                  <input
+                    id="tg-chat"
+                    value={settings.telegramChatId ?? ''}
+                    onChange={(e) =>
+                      void db.settings.put({
+                        ...settings,
+                        telegramChatId: e.target.value.trim() || undefined,
+                      })
+                    }
+                    placeholder="مثلاً ۱۲۳۴۵۶۷۸۹"
+                    dir="ltr"
+                    className={inputCls}
+                  />
+                  <p className="mt-2 text-[11px] leading-relaxed text-ink-38">
+                    در تلگرام به ربات اشتراکینو پیام بده («start/») و عددی که می‌ده رو اینجا وارد
+                    کن. سرور هر روز صبح تمدیدهای نزدیک رو خبر می‌کنه.
+                  </p>
+                </div>
+
+                <div className="border-t border-line pt-4">
+                  {settings.shareUrl ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-line bg-canvas p-3">
+                        <p dir="ltr" className="truncate text-xs text-ink-60">
+                          {settings.shareUrl}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => void copy(settings.shareUrl ?? '', 'share')}
+                          className={smallBtn}
+                        >
+                          {copied === 'share' ? (
+                            <Check className="size-3.5 text-accent" aria-hidden />
+                          ) : (
+                            <Copy className="size-3.5" aria-hidden />
+                          )}
+                          {copied === 'share' ? 'کپی شد' : 'کپی'}
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void run(() => removeShare(settings))}
+                        className={`${smallBtn} hover:border-danger/50 hover:text-danger`}
+                      >
+                        <Trash2 className="size-3.5" aria-hidden />
+                        غیرفعال‌کردن لینک
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-xs leading-relaxed text-ink-38">
+                        لینک ناشناس بساز تا دیگران فقط فهرستت رو ببینن — برای تقسیم هزینه خانواده.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void run(() => createShare(settings).then(() => undefined))}
+                        className={smallBtn}
+                      >
+                        <Link2 className="size-3.5" aria-hidden />
+                        ساخت لینک
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="mt-4 border-t border-line pt-3">
+              <label htmlFor="sync-server" className="mb-2 block text-[11px] text-ink-38">
+                آدرس سرور همگام‌سازی
+              </label>
+              <input
+                id="sync-server"
+                value={settings.syncServer}
+                onChange={(e) =>
+                  void db.settings.put({ ...settings, syncServer: e.target.value.trim() })
+                }
+                dir="ltr"
+                className={`${inputCls} text-xs`}
+              />
+            </div>
+          </fieldset>
+
           <p className="text-center text-xs leading-relaxed text-ink-38">
-            همه‌چیز فقط روی همین دستگاه ذخیره می‌شه — بدون سرور.
+            بدون همگام‌سازی، همه‌چیز فقط روی همین دستگاه ذخیره می‌شه — بدون سرور.
           </p>
         </div>
       </div>

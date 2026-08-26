@@ -4,9 +4,11 @@ import '@doranjs/ui/styles.css'
 import '@doranjs/react/styles.css'
 import './index.css'
 import App from './App'
-import { ensureSettings } from './lib/db'
+import { ensureSettings, migrateSubscriptions } from './lib/db'
 
 ensureSettings()
+  .then(migrateSubscriptions)
+  .catch(console.error)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
