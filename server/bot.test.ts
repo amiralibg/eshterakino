@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { DoranDate } from '@doranjs/core'
-import { botReply, daysUntil, reminderMessage, createDispatcher } from './bot.ts'
+import { botReply, daysUntil, reminderMessage, createDispatcher, telegramPayload } from './bot.ts'
 
 const db = new DatabaseSync(':memory:')
 db.exec(
@@ -37,14 +37,14 @@ const reply = (text, id = 12, type = 'private') =>
 test('private chat isolation and setup', () => {
   assert.equal(reply('/week', 12, 'group'), undefined)
   assert.doesNotMatch(reply('/week', 13).text, /Test/)
-  assert.match(reply('/start', 13).text, /13/)
+  assert.match(reply('/start', 13).text, /اتصال به تلگرام/)
 })
 test('keyboard and week boundary', () => {
   const week = reply(reply('/start').reply_markup.keyboard[0][0].text)
   assert.match(week.text, /Test/)
   assert.doesNotMatch(week.text, /Later|Hidden|Paused/)
   assert.doesNotMatch(reply('/list').text, /Later|Test/)
-  assert.match(reply('/cost').text, /https:\/\/example.org/)
+  assert.equal(reply('/cost').entities[0].url, 'https://example.org')
 })
 test('scheduled alert includes only active subscriptions in their own reminder window', () => {
   const due = { ...sub, reminderDaysBefore: 6 }
@@ -56,7 +56,7 @@ test('scheduled alert includes only active subscriptions in their own reminder w
   ]
   const alert = reminderMessage(items, 'https://example.org', now)
   assert.equal(alert.count, 1)
-  assert.match(alert.text, /Test.*۹٫۹۹ دلار/)
+  assert.match(alert.text, /Test[\s\S]*۹٫۹۹ دلار/)
   assert.equal(reminderMessage(items.slice(1), 'https://example.org', now), null)
 })
 test('pause persists and resume button works', () => {
@@ -113,4 +113,60 @@ test('private link expires, cannot replay and only binds from a private chat', (
   assert.match(reply(start, 22).text, /07:00/)
   assert.match(reply(start, 23).text, /منقضی/)
   assert.doesNotMatch(reply('/settings', 23).text, /07:00/)
+})
+
+test('single reminder has a bold title, Jalali date and one app button without a preview', () => {
+  const server = {
+    ...sub,
+    name: 'سرور',
+    amount: 350000,
+    currency: 'IRT',
+    nextRenewalDate: iso(now),
+    reminderDaysBefore: 0,
+  }
+  const url = 'https://eshterakino.amiralibg.xyz'
+  const alert = reminderMessage([server], url, now)
+  const payload = telegramPayload('12', alert)
+  assert.equal(
+    payload.text,
+    '🦉 تمدید «سرور»\n\nامروز، ' + now.format('D MMMM', { digits: 'persian' }) + ' · ۳۵۰٬۰۰۰ تومان',
+  )
+  assert.equal(payload.text.slice(0, payload.entities[0].length), '🦉 تمدید «سرور»')
+  assert.deepEqual(payload.reply_markup.inline_keyboard, [[{ text: 'مدیریت اشتراک‌ها', url }]])
+  assert.deepEqual(payload.link_preview_options, { is_disabled: true })
+  assert.equal(payload.count, undefined)
+  assert.equal(reminderMessage([server], 'http://localhost:8000', now).reply_markup, undefined)
+})
+
+test('digest keeps the nearest renewal first and treats service names as plain text', () => {
+  const due = { ...sub, reminderDaysBefore: 7 }
+  const alert = reminderMessage(
+    [due, { ...due, name: 'A & B <test>\n🌱', nextRenewalDate: iso(now.addDays(1)) }],
+    'https://example.org',
+    now,
+  )
+  assert.match(alert.text, /فردا — A & B <test> 🌱.*\n• ۶ روز دیگر — Test/)
+  assert.doesNotMatch(alert.text, /https?:/)
+  assert.equal(alert.count, 2)
+  assert.equal(alert.reply_markup.inline_keyboard.length, 1)
+})
+
+test('all commands disable previews and preserve the appropriate controls', () => {
+  for (const msg of [
+    reply('/start', 13),
+    reply('/start'),
+    reply('/settings'),
+    reply('/week'),
+    reply('/pause'),
+    reply('/resume'),
+  ]) {
+    const payload = telegramPayload(msg.chatId, msg)
+    assert.equal(payload.link_preview_options.is_disabled, true)
+    assert.doesNotMatch(payload.text, /https?:/)
+    if (payload.reply_markup.inline_keyboard) continue
+    const [entity] = payload.entities
+    assert.equal(entity.type, 'text_link')
+    assert.equal(entity.url, 'https://example.org')
+    assert.equal(payload.text.slice(entity.offset).length, entity.length)
+  }
 })

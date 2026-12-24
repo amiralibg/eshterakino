@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { botReply, reminderMessage, createDispatcher } from './bot.ts'
+import { botReply, reminderMessage, createDispatcher, telegramPayload } from './bot.ts'
 import cron from 'node-cron'
 import express from 'express'
 import cors from 'cors'
@@ -324,13 +324,13 @@ app.get('/api/shared/:shareId', (req, res) => {
 
 // ---------- telegram reminders ----------
 
-async function sendTelegram(chatId, text, reply_markup = undefined) {
+async function sendTelegram(chatId, message) {
   if (!BOT_TOKEN) return
   try {
     const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text, reply_markup }),
+      body: JSON.stringify(telegramPayload(chatId, message)),
       signal: AbortSignal.timeout(10000),
     })
     return response.ok
@@ -353,7 +353,7 @@ async function pollTelegram() {
     for (const u of data.result ?? []) {
       lastUpdateId = Math.max(lastUpdateId, u.update_id)
       const reply = botReply(db, u.message, BASE_URL)
-      if(reply) await sendTelegram(reply.chatId, reply.text, reply.reply_markup)
+      if (reply) await sendTelegram(reply.chatId, reply)
     }
   } catch (err) {
     console.error('telegram poll failed:', err.message)
@@ -365,7 +365,7 @@ async function pollTelegram() {
 const deliver = createDispatcher(async (space) => {
   const alert = reminderMessage(JSON.parse(space.subscriptions), BASE_URL)
   if (!alert) return true
-  const sent = await sendTelegram(space.telegram_chat_id, alert.text)
+  const sent = await sendTelegram(space.telegram_chat_id, alert)
   if (sent) trackServer(db,'reminder_sent',{items:alert.count})
   return Boolean(sent)
 })

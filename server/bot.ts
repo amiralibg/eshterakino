@@ -31,12 +31,41 @@ function validStep(s) {
   return Number.isSafeInteger(s.customDays) && s.customDays > 0 ? s.customDays : 30
 }
 
-export function renewalLine(s, days) {
-  const when = days === 0 ? 'امروز' : days === 1 ? 'فردا' : fa.format(days) + ' روز دیگر'
-  const name = String(s.name)
-    .replace(/[\r\n]/g, ' ')
-    .slice(0, 100)
-  return `• ${name} — ${when} · ${fa.format(s.amount)} ${units[s.currency] ?? ''}`
+// Keep previews off at the transport boundary, including links inside user-entered names.
+export function telegramPayload(chatId, { text, entities, reply_markup }) {
+  return {
+    chat_id: chatId,
+    text,
+    entities,
+    reply_markup,
+    link_preview_options: { is_disabled: true },
+  }
+}
+
+function website(baseUrl) {
+  if (!URL.canParse(baseUrl)) return
+  const url = new URL(baseUrl)
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    !url.hostname.includes('.') ||
+    url.hostname === '127.0.0.1'
+  )
+    return
+  return baseUrl
+}
+
+function when(days) {
+  return days === 0 ? 'امروز' : days === 1 ? 'فردا' : fa.format(days) + ' روز دیگر'
+}
+
+function serviceName(s) {
+  return Array.from(String(s.name).replace(/\s+/g, ' ').trim()).slice(0, 80).join('')
+}
+
+function price(s) {
+  return Number.isFinite(s.amount) && Object.hasOwn(units, s.currency)
+    ? ' · ' + fa.format(s.amount) + ' ' + units[s.currency]
+    : ''
 }
 
 function upcoming(subs, now) {
@@ -48,15 +77,48 @@ function upcoming(subs, now) {
 }
 
 function summary(title, items, baseUrl) {
-  const lines = items.slice(0, 20).map(({ s, days }) => renewalLine(s, days))
+  const lines = items
+    .slice(0, 20)
+    .map(({ s, days }) => `• ${when(days)} — ${serviceName(s)}${price(s)}`)
   if (items.length > 20) lines.push('و ' + fa.format(items.length - 20) + ' تمدید دیگر')
-  return [title, '', ...lines, '', 'مدیریت اشتراک‌ها', baseUrl].join('\n')
+  return reminderCard(title, lines.join('\n'), baseUrl)
+}
+
+function reminderCard(title, body, baseUrl) {
+  const url = website(baseUrl)
+  return {
+    text: title + '\n\n' + body,
+    entities: [{ type: 'bold', offset: 0, length: title.length }],
+    reply_markup: url ? { inline_keyboard: [[{ text: 'مدیریت اشتراک‌ها', url }]] } : undefined,
+  }
 }
 
 export function reminderMessage(subscriptions, baseUrl, now = DoranDate.now()) {
   const due = upcoming(subscriptions, now).filter(({ s, days }) => days <= s.reminderDaysBefore)
   if (!due.length) return null
-  return { text: summary('🔔 یادآوری تمدید', due, baseUrl), count: due.length }
+  if (due.length === 1) {
+    const { s, days } = due[0]
+    const date = now.addDays(days).format('D MMMM', { digits: 'persian' })
+    return {
+      ...reminderCard(`🦉 تمدید «${serviceName(s)}»`, `${when(days)}، ${date}${price(s)}`, baseUrl),
+      count: 1,
+    }
+  }
+  return {
+    ...summary('🦉 ' + fa.format(due.length) + ' تمدید پیش رو', due, baseUrl),
+    count: due.length,
+  }
+}
+
+// Setup and settings need the reply keyboard, so use a named text link alongside it.
+function withWebsite(text, label, baseUrl) {
+  const url = website(baseUrl)
+  if (!url) return { text }
+  const prefix = text + '\n\n'
+  return {
+    text: prefix + label,
+    entities: [{ type: 'text_link', offset: prefix.length, length: label.length, url }],
+  }
 }
 
 export function botReply(db, message, baseUrl) {
@@ -82,16 +144,24 @@ export function botReply(db, message, baseUrl) {
   const spaces = db
     .prepare('SELECT subscriptions, reminder_times FROM spaces WHERE telegram_chat_id = ?')
     .all(chatId)
-  const setup = `شناسه چت شما: ${chatId}\nاز تنظیمات اشتراکینو، همگام‌سازی را فعال کن و «اتصال به تلگرام» را بزن.\n${baseUrl}`
-  if (!spaces.length) return { chatId, text: setup, reply_markup: { remove_keyboard: true } }
+  if (!spaces.length)
+    return {
+      chatId,
+      ...withWebsite(
+        '🦉 برای دریافت یادآوری، در تنظیمات اشتراکینو همگام‌سازی را فعال کن و «اتصال به تلگرام» را بزن.',
+        'باز کردن اشتراکینو',
+        baseUrl,
+      ),
+      reply_markup: { remove_keyboard: true },
+    }
   if (command === '/pause')
     db.prepare('INSERT OR IGNORE INTO muted_chats (chat_id) VALUES (?)').run(chatId)
   if (command === '/resume') db.prepare('DELETE FROM muted_chats WHERE chat_id = ?').run(chatId)
   const paused = !!db.prepare('SELECT 1 FROM muted_chats WHERE chat_id = ?').get(chatId)
   const rows = [['/week'], ['/settings', paused ? '/resume' : '/pause']]
-  const reply = (text) => ({
+  const reply = (text, label = 'مدیریت اشتراک‌ها') => ({
     chatId,
-    text,
+    ...withWebsite(text, label, baseUrl),
     reply_markup: {
       resize_keyboard: true,
       keyboard: rows.map((row) => row.map((k) => ({ text: labels[k] }))),
@@ -100,11 +170,10 @@ export function botReply(db, message, baseUrl) {
   if (link || command === '/settings' || command === '/pause' || command === '/resume') {
     const times = [...new Set(spaces.flatMap((s) => s.reminder_times.split(',')))].sort()
     return reply(
-      (paused ? 'یادآوری‌ها متوقف شدند.' : 'یادآوری‌ها فعال‌اند.') +
+      (paused ? '🔕 یادآوری‌ها متوقف‌اند.' : '🔔 یادآوری‌ها فعال‌اند.') +
         '\nساعت‌ها به وقت تهران: ' +
-        times.join('، ') +
-        '\nتغییر ساعت در تنظیمات اشتراکینو\n' +
-        baseUrl,
+        times.join('، '),
+      'تغییر ساعت در اشتراکینو',
     )
   }
   if (command === '/week') {
@@ -112,19 +181,14 @@ export function botReply(db, message, baseUrl) {
       spaces.flatMap((s) => JSON.parse(s.subscriptions)),
       DoranDate.now(),
     ).filter(({ days }) => days < 7)
-    return reply(
-      items.length ? summary(labels['/week'], items, baseUrl) : 'تا هفت روز آینده تمدیدی نداری.',
-    )
+    return items.length
+      ? { chatId, ...summary(labels['/week'], items, baseUrl) }
+      : reply('در هفت روز آینده تمدیدی نداری.')
   }
   return reply(
-    'اشتراکینو · شناسه چت ' +
-      chatId +
-      '\n' +
-      (paused
-        ? 'یادآوری‌ها متوقف‌اند.'
-        : 'پیش از تمدید، مبلغ و زمان پرداخت را اینجا یادآوری می‌کنم.') +
-      '\nبرای تغییر اشتراک‌ها و دیدن هزینه‌ها، وارد اشتراکینو شو.\n' +
-      baseUrl,
+    paused
+      ? '🔕 یادآوری‌ها متوقف‌اند.'
+      : '🦉 پیش از تمدید هر اشتراک، زمان و مبلغش را اینجا یادآوری می‌کنم.',
   )
 }
 

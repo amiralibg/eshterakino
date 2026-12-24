@@ -85,7 +85,7 @@ then:
 1. **ساخت فضای تازه** on your main device — you get an 8-char key
 2. Enter the key under **کلید فضای موجود** on every other device
 3. In Settings, choose «اتصال به تلگرام», open the private link and press Start in Telegram. The link expires in 10 minutes and can be used once. Keep it private. Use «قطع اتصال» to disconnect. Existing linked chats stay linked. Deploy the web and server updates together.
-4. Telegram sends scheduled reminders with the amount, time left, and a link to the web app. Use `/week` for the next seven days, `/settings` to check alert times, and `/pause` or `/resume` to mute or restore alerts for all spaces linked to the chat. The website handles edits and spending reports. Failed sends retry on the next two minute ticks while the server is running.
+4. Telegram sends compact reminders with the amount and time left. Set `BASE_URL` to the public web address for the «مدیریت اشتراک‌ها» button. Bot messages disable link previews. The website keeps its social preview for ordinary shares. Use `/week` for the next seven days, `/settings` to check alert times, and `/pause` or `/resume` to mute or restore alerts for all spaces linked to the chat. The website handles edits and spending reports. Failed sends retry on the next two minute ticks while the server is running.
 
 Run the offline bot tests with `node --test server/bot.test.ts` from the project root.
 
