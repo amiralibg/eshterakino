@@ -28,8 +28,7 @@ export async function migrateSubscriptions(): Promise<void> {
 export async function ensureSettings(): Promise<void> {
   const existing = await db.settings.get('app')
   if (!existing) await db.settings.put(DEFAULT_SETTINGS)
-  else if (!existing.syncServer)
-    await db.settings.put({ ...DEFAULT_SETTINGS, ...existing })
+  else if (!existing.syncServer) await db.settings.put({ ...DEFAULT_SETTINGS, ...existing })
 }
 
 export async function saveSubscription(sub: Subscription): Promise<number> {
@@ -50,5 +49,28 @@ export async function saveSubscription(sub: Subscription): Promise<number> {
 /** tombstone instead of hard delete, so sync can propagate the removal */
 export async function deleteSubscription(sub: Subscription): Promise<void> {
   if (sub.id == null) return
-  await db.subscriptions.put({ ...sub, deleted: true, updatedAt: Date.now() })
+  await saveSubscription({ ...sub, deleted: true })
+}
+
+/** Only advance or undo the date if the same version is still on this device. */
+export async function changeRenewalDate(sub: Subscription, date: string) {
+  if (sub.id == null) return
+  const id = sub.id
+  return db.transaction('rw', db.subscriptions, async () => {
+    const current = await db.subscriptions.get(id)
+    if (
+      !current ||
+      current.deleted ||
+      current.uid !== sub.uid ||
+      current.updatedAt !== sub.updatedAt
+    )
+      return
+    const next = {
+      ...current,
+      nextRenewalDate: date,
+      updatedAt: Math.max(Date.now(), current.updatedAt + 1),
+    }
+    await db.subscriptions.put(next)
+    return next
+  })
 }

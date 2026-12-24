@@ -1,3 +1,4 @@
+import { ServiceAvatar } from './ui'
 import { useMemo, useState } from 'react'
 import { DoranCalendar } from '@doranjs/react'
 import { dayKey } from '@doranjs/core'
@@ -32,7 +33,7 @@ export default function CalendarView({ subs, persianDigits }: Props) {
     .slice(0, 5)
 
   return (
-    <div className="calendar-page space-y-6">
+    <div className="calendar-page grid items-start gap-6 md:grid-cols-[1.3fr_1fr]">
       <div className="rise-in rounded-[var(--radius-card)] border border-line bg-surface p-3 sm:p-5">
         <DoranCalendar
           onChange={(date) =>
@@ -81,7 +82,7 @@ export default function CalendarView({ subs, persianDigits }: Props) {
         </div>
       </div>
 
-      <aside className="rise-in rounded-[var(--radius-card)] border border-line bg-surface p-5" style={{ animationDelay: '80ms' }}>
+      <aside key={selected?.key} className="swap-in rounded-[var(--radius-card)] border border-line bg-surface p-5">
         {selected ? (
           <>
             <h2 className="mb-4 text-sm font-semibold text-ink-60">تمدیدهای {selected.label}</h2>
@@ -127,11 +128,7 @@ function DayList({
       {items.map((s) => (
         <li key={s.id} className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span
-              aria-hidden
-              className="size-2 shrink-0 rounded-full"
-              style={{ backgroundColor: CATEGORY_COLORS[s.category] }}
-            />
+            <ServiceAvatar sub={s} size="sm" />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold">{s.name}</p>
               <p className="text-[11px] text-ink-38">

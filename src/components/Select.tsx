@@ -71,7 +71,7 @@ export default function Select({ id, value, options, onChange }: Props) {
         aria-haspopup="listbox"
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}
-        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] border border-line-strong bg-canvas px-3 py-2.5 text-sm text-ink outline-none transition-shadow focus-visible:border-accent/60 focus-visible:shadow-[0_0_0_3px_rgb(232_163_61/0.18)]"
+        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] border border-line-strong bg-canvas px-3 py-2.5 text-sm text-ink outline-none transition-shadow focus-visible:border-accent/60 focus-visible:shadow-[0_0_0_3px_var(--color-accent-line)]"
       >
         {current?.label}
         <ChevronDown

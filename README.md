@@ -13,47 +13,35 @@ and a reminder before every charge, not after.
 [![Vite](https://img.shields.io/badge/Vite-646cff?logo=vite&logoColor=white)](https://vite.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)](https://typescriptlang.org)
 [![Dexie](https://img.shields.io/badge/Dexie.js-local--first-f8b100)](https://dexie.org)
-[![Doran](https://img.shields.io/badge/@doranjs-Jalali_dates-e8a33d)](https://github.com/amiralibg/Doran)
+[![Doran](https://img.shields.io/badge/@doranjs-Jalali_dates-bba4ff)](https://github.com/amiralibg/Doran)
 
 <img src="public/og-image.png" alt="اشتراکینو — پیش‌نمایش" width="720" />
 
 </div>
 
+[Product roadmap and next sprint](ROADMAP.md) · [Desktop screenshot](screenshots/dashboard.png) · [Mobile screenshot](screenshots/mobile.png)
+
 ## Why
 
-Streaming, hosting, domains, gym, SaaS — recurring charges pile up quietly. اشتراکینو puts every
-subscription in one place, shows what each costs you per month and per year, and warns you *before*
-the money leaves your account. Everything is stored on-device first — no account, nothing to leak.
-Sync is opt-in through your own server.
+اشتراکینو helps people track recurring charges in Persian, estimate their cost in toman and see what renews next. Start locally without an account. Enable sync when you want to use another device or receive Telegram reminders.
 
 ## Features
 
-- **Dashboard** — monthly burn, yearly total, active count, and the next renewals at a glance
-- **Add / edit / delete** — natural-language Jalali date entry (type «۲۵ شهریور» or «سه هفته دیگه»),
-  category chips, custom billing cycles, pause/cancel status
-- **List** — sorted by next renewal, category color-coded, with live countdowns («۳ روز دیگه»)
-  and a glow on anything charging you within the reminder window
-- **Jalali calendar** — month grid with per-category renewal dots; tap a day to see what's due
-- **Reminders** — each subscription sets its own «days before» threshold; due items surface in a
-  dismissible banner on load
-- **Live currency rates** — USD/EUR prices pulled from [nerkh.io](https://live.nerkh.io) and
-  normalized to toman, with manual override if you prefer your own rate
-- **Persian-first** — full RTL, Vazirmatn-free (Estedad variable font, self-hosted), Persian or
-  Latin digits toggle, dark warm theme
-- **Cross-device sync** (optional) — an 8-character space key links all your devices; the app
-  stays fully usable with sync off
-- **Telegram reminders** (optional) — a daily bot message before near renewals; impossible
-  client-side, which is the whole point of the server
-- **Shareable lists** — an anonymous read-only link per space, for splitting a family Netflix bill
-- **Analytics + admin panel** (optional) — anonymous usage counts, and a `/admin` dashboard
-  behind a token showing traffic, sources, a conversion funnel, and what people actually track
+- **Dashboard** — next charge, monthly and yearly estimates, category breakdowns and upcoming renewals. Marking a charge paid advances its renewal date and offers undo.
+- **Subscriptions** — service presets, 30 selectable icons, natural-language Jalali dates, custom billing cycles, search and status filters.
+- **Jalali calendar** — tap a day to see upcoming renewals with category markers.
+- **Reminders** — each subscription has a reminder window. Telegram can send scheduled alerts with amounts and time remaining.
+- **Currency rates** — USD and EUR prices from [nerkh.io](https://live.nerkh.io) with manual overrides for toman estimates.
+- **Persian-first interface** — RTL layout, Persian or Latin digits, four accents, an animated owl and reduced-motion support.
+- **Optional sync** — connect devices with a space key and create a revocable read-only sharing link.
+- **Optional analytics** — first-party usage counts and a token-protected admin panel.
 
 ## Stack
 
 | Layer      | Choice                                                        |
 | ---------- | ------------------------------------------------------------- |
 | Framework  | React 19 + Vite + TypeScript                                  |
-| Styling    | Tailwind CSS v4, single saffron accent on warm charcoal        |
+| Styling    | Tailwind CSS v4, violet by default on near-black        |
 | Dates      | [`@doranjs/core`](https://github.com/amiralibg/Doran) — Solar Hijri engine |
 | Date input | `@doranjs/react` NLP input + calendar components               |
 | Storage    | Dexie.js (IndexedDB) — local-first, zero backend required       |
@@ -96,7 +84,10 @@ then:
 
 1. **ساخت فضای تازه** on your main device — you get an 8-char key
 2. Enter the key under **کلید فضای موجود** on every other device
-3. For Telegram: message your bot `/start`, paste the chat id it replies with into settings
+3. In Settings, choose «اتصال به تلگرام», open the private link and press Start in Telegram. The link expires in 10 minutes and can be used once. Keep it private. Use «قطع اتصال» to disconnect. Existing linked chats stay linked. Deploy the web and server updates together.
+4. Telegram sends scheduled reminders with the amount, time left, and a link to the web app. Use `/week` for the next seven days, `/settings` to check alert times, and `/pause` or `/resume` to mute or restore alerts for all spaces linked to the chat. The website handles edits and spending reports. Failed sends retry on the next two minute ticks while the server is running.
+
+Run the offline bot tests with `node --test server/bot.test.ts` from the project root.
 
 Sync is full-state push + last-write-wins merge by `uid`; deletes are tombstones. An empty
 push from a freshly-joined device can never wipe a space. Share links (`/s/:id`) are

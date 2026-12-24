@@ -1,10 +1,12 @@
+import Brand from './Owl'
+import { ServiceAvatar } from './ui'
 import { useEffect, useState } from 'react'
 import { CalendarX2 } from 'lucide-react'
 import { enrich } from '../hooks/useData'
 import { initAnalytics } from '../lib/analytics'
 import { countdownText, monthlyInToman, yearlyInToman } from '../lib/renewal'
 import { formatMoney } from '../lib/format'
-import { CATEGORY_COLORS, CATEGORY_LABELS, CURRENCY_LABELS, CYCLE_LABELS, DEFAULT_SETTINGS, type Subscription } from '../lib/types'
+import { CATEGORY_LABELS, CURRENCY_LABELS, CYCLE_LABELS, DEFAULT_SETTINGS, type Subscription } from '../lib/types'
 
 const SYNC_SERVER = import.meta.env.VITE_SYNC_URL ?? 'http://localhost:8000'
 
@@ -29,25 +31,15 @@ export default function SharePage({ shareId }: { shareId: string }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 pb-16 pt-8">
       <header className="mb-8 flex items-center gap-3">
-        <span aria-hidden className="grid size-10 place-items-center rounded-[var(--radius-control)] bg-accent">
-          <svg viewBox="0 0 64 64" className="size-7">
-            <rect x="23" y="12" width="4" height="9" rx="2" fill="#241703" />
-            <rect x="37" y="12" width="4" height="9" rx="2" fill="#241703" />
-            <rect x="15" y="17" width="34" height="32" rx="7" fill="#241703" />
-            <rect x="15" y="26" width="34" height="6" fill="#241703" />
-            <rect x="20" y="24" width="24" height="3" rx="1.5" fill="#E8A33D" />
-            <circle cx="32" cy="39" r="5.5" fill="#E8A33D" />
-          </svg>
-        </span>
         <div>
-          <h1 className="text-lg font-extrabold leading-tight">اشتراکینو</h1>
+          <div className="mb-3"><Brand/></div>
           <p className="text-xs text-ink-38">فهرست اشتراک‌های به‌اشتراک‌گذاشته‌شده — فقط خواندنی</p>
         </div>
       </header>
 
       <main className="flex-1 space-y-6">
         <section className="rounded-[var(--radius-card)] border border-line bg-surface p-6">
-          <p className="text-sm text-ink-60">سوخت ماهانهٔ این فهرست</p>
+          <p className="text-sm text-ink-60">هزینهٔ ماهانهٔ این فهرست</p>
           <p className="mt-3 text-4xl font-extrabold leading-none tracking-[-0.045em] sm:text-5xl">
             {formatMoney(monthly, true)}
             <span className="mr-3 align-middle text-sm font-medium text-ink-60">تومان / ماه</span>
@@ -79,11 +71,7 @@ export default function SharePage({ shareId }: { shareId: string }) {
                 className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span
-                    aria-hidden
-                    className="size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: CATEGORY_COLORS[s.category] }}
-                  />
+                  <ServiceAvatar sub={s}/>
                   <div className="min-w-0">
                     <p className="truncate font-bold">{s.name}</p>
                     <p className="mt-0.5 text-xs text-ink-60">

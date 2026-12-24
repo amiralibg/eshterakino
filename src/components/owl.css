@@ -1,0 +1,207 @@
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.1875em;
+  font-size: 32px;
+}
+@media (min-width: 640px) {
+  .brand {
+    font-size: 40px;
+  }
+}
+/* Crop the static owl off the shared wordmark, preserving the original lettering. */
+.brand > span {
+  position: relative;
+  overflow: hidden;
+  width: 2.3125em;
+  height: 1em;
+}
+.brand img {
+  position: absolute;
+  left: 0;
+  max-width: none;
+  height: 100%;
+  width: 3.5em;
+}
+.owl-button {
+  display: block;
+  cursor: pointer;
+  border-radius: 25%;
+  touch-action: manipulation;
+}
+.owl-brand {
+  width: 1em;
+  height: 1em;
+  font-size: inherit;
+}
+.owl-welcome {
+  width: 76px;
+  margin: 0 auto 16px;
+}
+.owl {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.owl-body {
+  transform-origin: 32px 52px;
+}
+.owl-wing {
+  transform: scale(0.3);
+}
+.owl-wing.left {
+  transform-origin: 12px 32px;
+  --swing: 1;
+}
+.owl-wing.right {
+  transform-origin: 52px 32px;
+  --swing: -1;
+}
+.owl-lid {
+  transform-origin: 21px 30px;
+}
+.owl-pupil {
+  transform: translate(var(--look-x, 2px), var(--look-y, -2px));
+}
+.owl-hand {
+  transform-origin: 43px 30px;
+}
+.owl-check {
+  opacity: 0;
+}
+.owl-cheer .owl-hand {
+  opacity: 0;
+}
+.owl-cheer .owl-check {
+  opacity: 1;
+}
+.owl-welcome .owl-wing {
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .owl-pupil {
+    transition: transform 130ms ease-out;
+  }
+  .owl-watch .owl-lid {
+    animation: owl-blink 7s 2;
+  }
+  .owl-brand .owl {
+    transition: transform 240ms var(--ease-out-soft);
+  }
+  .owl-brand:is(:hover, :focus-visible) .owl {
+    transform: rotate(-8deg);
+  }
+  .owl-hello .owl-body {
+    animation: owl-hop 700ms both;
+  }
+  .owl-hello .owl-lid {
+    animation: owl-wink 700ms;
+  }
+  .owl-hello .owl-hand {
+    animation: owl-turn 690ms cubic-bezier(0.42, 0, 0.16, 1);
+  }
+  .owl-hello .owl-wing.right {
+    animation: owl-wave 700ms;
+  }
+  .owl-cheer .owl-body {
+    animation: owl-hop 620ms 100ms both;
+  }
+  .owl-cheer .owl-wing {
+    animation: owl-wave 620ms 100ms;
+  }
+  .owl-cheer .owl-hand {
+    animation: owl-finish 360ms 100ms ease-in both;
+  }
+  .owl-cheer .owl-check {
+    animation: owl-tick 250ms 445ms ease-out both;
+  }
+}
+@keyframes owl-blink {
+  0%,
+  62%,
+  65%,
+  100% {
+    transform: scaleY(1);
+  }
+  63.5% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes owl-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  16% {
+    transform: translateY(1px) scale(1.05, 0.92);
+  }
+  43% {
+    transform: translateY(-7px) rotate(-8deg) scale(0.98, 1.04);
+  }
+  69% {
+    transform: translateY(1px) rotate(3deg) scale(1.04, 0.96);
+  }
+  86% {
+    transform: translateY(-1px) rotate(-1deg);
+  }
+}
+@keyframes owl-wave {
+  18%,
+  70% {
+    transform: rotate(calc(12deg * var(--swing))) scale(0.8);
+  }
+  36%,
+  58% {
+    transform: rotate(calc(86deg * var(--swing))) scale(1.05);
+  }
+  47% {
+    transform: rotate(calc(54deg * var(--swing))) scale(1);
+  }
+}
+@keyframes owl-wink {
+  0%,
+  26%,
+  60%,
+  100% {
+    transform: scaleY(1);
+  }
+  35%,
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes owl-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes owl-finish {
+  from {
+    opacity: 1;
+    transform: rotate(0);
+  }
+  to {
+    opacity: 0;
+    transform: rotate(235deg) scale(0.55);
+  }
+}
+@keyframes owl-tick {
+  from {
+    opacity: 1;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    opacity: 1;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* A held press still gets a wink without any motion. */
+@media (prefers-reduced-motion: reduce) {
+  .owl-button:active .owl-lid {
+    transform: scaleY(0.12);
+  }
+}

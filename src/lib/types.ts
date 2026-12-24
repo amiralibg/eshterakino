@@ -12,6 +12,9 @@ export interface Subscription {
   /** tombstone for sync; purged records stay until all devices have seen the deletion */
   deleted?: boolean
   name: string
+  /** id from the service catalog (src/lib/services.ts), drives the avatar */
+  service?: string
+  icon?: import('./subscriptionIcons').SubscriptionIcon
   category: Category
   amount: number
   currency: Currency
@@ -26,6 +29,7 @@ export interface Subscription {
 
 export interface Settings {
   key: 'app'
+  accent?: 'mint' | 'blue' | 'violet' | 'amber'
   persianDigits: boolean
   usdRate: number
   eurRate: number
@@ -38,9 +42,17 @@ export interface Settings {
   syncKey?: string
   /** this device's auth token for the sync server */
   deviceToken?: string
+  /** set by the server once the bot links a chat; never typed by hand any more */
   telegramChatId?: string
+  telegramAvailable?: boolean
+  /** @username or first name of the linked Telegram chat, for display */
+  telegramName?: string
   /** daily reminder times, "HH:MM,HH:MM" (server normalizes; default 09:00) */
   reminderTimes?: string
+  /** bot sends a spend report on the 1st of each Jalali month */
+  monthlyReport?: boolean
+  /** bot keeps quiet until switched back on */
+  remindersPaused?: boolean
   shareUrl?: string
   lastSyncAt?: string
 }
@@ -56,10 +68,12 @@ export const DEFAULT_SETTINGS: Settings = {
   syncServer: DEFAULT_SYNC_SERVER,
 }
 
+export const CATEGORIES: Category[] = ['streaming', 'software', 'hosting', 'fitness', 'other']
+
 export const CATEGORY_LABELS: Record<Category, string> = {
   streaming: 'استریمینگ',
   hosting: 'هاست و دامنه',
-  software: 'نرم‌افزار',
+  software: 'نرم‌افزار و AI',
   fitness: 'باشگاه',
   other: 'سایر',
 }

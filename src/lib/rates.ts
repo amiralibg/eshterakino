@@ -30,8 +30,7 @@ export async function syncLiveRates(settings: Settings): Promise<boolean> {
     track('rates_live_fail')
     return false
   }
-  await db.settings.put({
-    ...settings,
+  await db.settings.update(settings.key, {
     usdRate: rates.usd,
     eurRate: rates.eur,
     ratesUpdatedAt: new Date().toISOString(),

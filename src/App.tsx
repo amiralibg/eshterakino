@@ -1,8 +1,11 @@
+import Brand from './components/Owl'
 import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, LayoutGrid, List, Plus, Settings2 } from 'lucide-react'
 import { DoranProvider } from '@doranjs/react'
 import { useSubscriptions, useSettings, type EnrichedSubscription } from './hooks/useData'
-import ReminderBanner from './components/ReminderBanner'
+import { DoranDate } from '@doranjs/core'
+import { primaryBtn, Toaster } from './components/ui'
+import type { Service } from './lib/services'
 import DashboardView from './components/DashboardView'
 import ListView from './components/ListView'
 import CalendarView from './components/CalendarView'
@@ -35,6 +38,10 @@ export default function App() {
   const subs = useSubscriptions()
   const loadedSettings = useSettings()
   const settings = loadedSettings ?? DEFAULT_SETTINGS
+
+  useEffect(() => {
+    document.documentElement.dataset.accent = settings.accent ?? 'violet'
+  }, [settings.accent])
 
   // one visit event per load, with the shape of the library this person already has
   const openedRef = useRef(false)
@@ -79,12 +86,15 @@ export default function App() {
     return () => clearInterval(iv)
   }, [loadedSettings])
 
-  const openAdd = () => {
+  const [preset, setPreset] = useState<Service>()
+  const openAdd = (service?: Service) => {
+    setPreset(service)
     setEditing(null)
     setFormOpen(true)
     track('sub_form_open', { mode: 'add' })
   }
   const openEdit = (sub: EnrichedSubscription) => {
+    setPreset(undefined)
     setEditing(sub)
     setFormOpen(true)
     track('sub_form_open', { mode: 'edit' })
@@ -99,58 +109,81 @@ export default function App() {
 
   return (
     <DoranProvider locale="fa-IR">
-      <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 pb-40 pt-6 sm:pb-28 sm:pt-10">
-        <header className="mb-8 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span
-              aria-hidden
-              className="grid size-10 place-items-center rounded-[var(--radius-control)] bg-accent"
-            >
-              <svg viewBox="0 0 64 64" className="size-7">
-                <rect width="64" height="64" rx="14" fill="none" />
-                <rect x="23" y="12" width="4" height="9" rx="2" fill="#241703" />
-                <rect x="37" y="12" width="4" height="9" rx="2" fill="#241703" />
-                <rect x="15" y="17" width="34" height="32" rx="7" fill="#241703" />
-                <rect x="15" y="26" width="34" height="6" fill="#241703" />
-                <rect x="20" y="24" width="24" height="3" rx="1.5" fill="#E8A33D" />
-                <circle cx="32" cy="39" r="5.5" fill="#E8A33D" />
-              </svg>
-            </span>
-            <div>
-              <h1 className="text-lg font-extrabold leading-tight">اشتراکینو</h1>
-              <p className="text-xs text-ink-38">هیچ تمدیدی دیگه غافلگیرت نمی‌کنه</p>
-            </div>
-          </div>
-          <button
-            onClick={() => {
-              setSettingsOpen(true)
-              track('settings_open')
-            }}
-            aria-label="تنظیمات"
-            className="cursor-pointer rounded-full border border-line p-2.5 text-ink-60 transition-colors hover:border-line-strong hover:text-ink"
+      <div className="tracker mx-auto max-w-[1140px] px-4 pb-28 sm:px-8">
+        <header className="mb-6 flex items-center justify-between gap-3 border-b border-line py-5 sm:mb-7">
+          <Brand/>
+          <nav
+            aria-label="بخش‌ها"
+            className="view-tabs fixed inset-x-0 bottom-0 z-40 flex justify-evenly border-t border-line bg-surface p-2 pb-[max(.5rem,env(safe-area-inset-bottom))] md:static md:gap-2 md:border-0 md:bg-transparent md:p-0"
           >
-            <Settings2 className="size-5" />
-          </button>
+            {TABS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                onClick={() => changeView(id)}
+                aria-current={view === id ? 'page' : undefined}
+                className="flex cursor-pointer flex-col items-center gap-1 rounded-xl px-5 py-2 text-xs font-semibold text-ink-60 hover:text-ink aria-[current=page]:text-accent md:flex-row md:gap-2 md:py-3 md:text-sm"
+              >
+                <Icon size={18} />
+                {label}
+              </button>
+            ))}
+          </nav>
+          <div className="flex items-center gap-2">
+            <button
+              aria-label="تنظیمات"
+              onClick={() => {
+                setSettingsOpen(true)
+                track('settings_open')
+              }}
+              className="cursor-pointer rounded-xl p-2.5 text-ink-80 hover:bg-raised"
+            >
+              <Settings2 size={20} />
+            </button>
+            <button
+              className={primaryBtn + ' max-sm:px-3'}
+              onClick={() => openAdd()}
+              aria-label="افزودن اشتراک"
+            >
+              <Plus size={18} />
+              <span className="whitespace-nowrap">افزودن<span className="max-sm:hidden"> اشتراک</span></span>
+            </button>
+          </div>
         </header>
-
+        <div className="mb-5 flex items-center justify-between">
+          <h2 key={view} className="fade-in text-xl font-extrabold sm:text-2xl">
+            {view === 'dashboard'
+              ? 'نمای کلی'
+              : view === 'list'
+                ? 'اشتراک‌های من'
+                : 'تقویم تمدیدها'}
+          </h2>
+          <span className="text-xs text-ink-60 sm:text-sm">
+            {DoranDate.now().format('dddd، D MMMM YYYY', {
+              digits: settings.persianDigits ? 'persian' : 'latin',
+            })}
+          </span>
+        </div>
         <main className="flex-1">
           {subs === undefined ? (
             <div className="space-y-3" aria-busy="true" aria-label="در حال بارگذاری">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="h-20 animate-pulse rounded-[var(--radius-card)] bg-surface" />
+                <div
+                  key={i}
+                  className="h-20 animate-pulse rounded-[var(--radius-card)] bg-surface"
+                />
               ))}
             </div>
           ) : (
             <>
               {view === 'dashboard' && (
-                <>
-                  <ReminderBanner subs={subs} />
-                  <DashboardView
-                    subs={subs}
-                    rates={settings}
-                    persianDigits={settings.persianDigits}
-                  />
-                </>
+                <DashboardView
+                  onEdit={openEdit}
+                  onAdd={openAdd}
+                  onList={() => changeView('list')}
+                  subs={subs}
+                  rates={settings}
+                  persianDigits={settings.persianDigits}
+                />
               )}
               {view === 'list' && (
                 <ListView subs={subs} persianDigits={settings.persianDigits} onEdit={openEdit} />
@@ -162,48 +195,15 @@ export default function App() {
           )}
         </main>
 
-        <nav
-          aria-label="بخش‌ها"
-          className="fixed inset-x-0 bottom-4 z-40 mx-auto w-fit rounded-full border border-line bg-overlay/90 p-1.5 backdrop-blur-md"
-        >
-          <div className="flex gap-1">
-            {TABS.map((t) => {
-              const Icon = t.icon
-              const activeTab = view === t.id
-              return (
-                <button
-                  key={t.id}
-                  onClick={() => changeView(t.id)}
-                  aria-label={t.label}
-                  aria-current={activeTab ? 'page' : undefined}
-                  className={`flex cursor-pointer items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
-                    activeTab
-                      ? 'bg-accent font-bold text-on-accent'
-                      : 'text-ink-60 hover:bg-raised hover:text-ink'
-                  }`}
-                >
-                  <Icon className="size-4" aria-hidden />
-                  <span className="max-sm:hidden">{t.label}</span>
-                </button>
-              )
-            })}
-          </div>
-        </nav>
-
-        <button
-          onClick={openAdd}
-          aria-label="افزودن اشتراک"
-          className="fixed bottom-24 z-40 cursor-pointer rounded-full bg-accent p-4 text-on-accent shadow-[0_8px_24px_rgb(0_0_0/0.45)] transition-transform hover:scale-105 active:scale-95 right-[max(1rem,calc(50vw-20rem))]"
-        >
-          <Plus className="size-6" strokeWidth={2.5} />
-        </button>
-
-        <SubscriptionForm
-          open={formOpen}
-          editing={editing}
-          persianDigits={settings.persianDigits}
-          onClose={() => setFormOpen(false)}
-        />
+        <Toaster />
+        {formOpen && (
+          <SubscriptionForm
+            preset={preset}
+            editing={editing}
+            persianDigits={settings.persianDigits}
+            onClose={() => setFormOpen(false)}
+          />
+        )}
         <SettingsSheet
           open={settingsOpen}
           settings={settings}

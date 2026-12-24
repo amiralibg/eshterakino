@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* thin, warm scrollbars — default ones glow like a flashlight in the dark theme */
+/* thin, neutral scrollbars — default ones glow like a flashlight in the dark theme */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-line-strong) transparent;
@@ -35,31 +35,28 @@
 @theme {
   --font-sans: 'Estedad', ui-sans-serif, system-ui, sans-serif;
 
-  /* warm charcoal — no blue cast */
-  --color-canvas: #131110;
-  --color-surface: #1b1917;
-  --color-raised: #26221c;
-  --color-overlay: #2b261f;
-
-  --color-ink: #f3efe7;
-  --color-ink-60: rgb(243 239 231 / 0.6);
-  --color-ink-38: rgb(243 239 231 / 0.38);
-  --color-line: rgb(255 250 240 / 0.08);
-  --color-line-strong: rgb(255 250 240 / 0.16);
-
-  /* saffron — the single accent; actions, focus, imminent renewals */
-  --color-accent: #e8a33d;
-  --color-accent-strong: #f2b95c;
-  --color-accent-dim: rgb(232 163 61 / 0.12);
-  --color-on-accent: #241703;
-  --color-danger: #e5735f;
-
-  /* category hues — muted, warm-leaning, decorative only */
-  --color-cat-streaming: #d98ca4;
-  --color-cat-hosting: #b48ead;
-  --color-cat-software: #8fbf9f;
-  --color-cat-fitness: #d97e57;
-  --color-cat-other: #a39b8b;
+  --color-canvas: #050506;
+  --color-surface: #101012;
+  --color-raised: #1b1b1f;
+  --color-overlay: #242429;
+  --color-ink: #f7f7fa;
+  --color-ink-80: #d6d6dc;
+  --color-ink-60: #aaaab4;
+  --color-ink-38: #90909b;
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-line-strong: rgb(255 255 255 / 0.17);
+  --color-accent: #bba4ff;
+  --color-accent-strong: color-mix(in srgb, var(--color-accent), white 22%);
+  --color-accent-dim: color-mix(in srgb, var(--color-accent) 11%, transparent);
+  --color-accent-line: color-mix(in srgb, var(--color-accent) 32%, transparent);
+  --color-on-accent: #06080a;
+  --color-danger: #ff8589;
+  --color-danger-dim: rgb(255 133 137 / 0.12);
+  --color-cat-streaming: #b395ff;
+  --color-cat-hosting: #d499af;
+  --color-cat-software: #93b3ca;
+  --color-cat-fitness: #dcb58d;
+  --color-cat-other: #94b8a5;
 
   /* chart series — a separate palette from the category hues above, because those
      read fine as 10px dots but fail CVD separation as chart marks. Assigned in
@@ -71,19 +68,61 @@
   --color-chart-4: #a66da9;
   --color-chart-other: #6f6a62;
 
+  /* radius vocabulary: card, control, pill. Nothing else. */
   --radius-card: 16px;
   --radius-control: 10px;
 
-  --animate-pulse-glow: pulse-glow 2.6s ease-in-out infinite;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@keyframes pulse-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgb(232 163 61 / 0.18);
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
   }
-  50% {
-    box-shadow: 0 0 22px 3px rgb(232 163 61 / 0.3);
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.sheet-up {
+  animation: sheet-up 0.32s var(--ease-out-soft) both;
+}
+.fade-in {
+  animation: fade-in 0.2s ease-out both;
+}
+
+/* money and counts never jitter as they change */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-accent="blue"] { --color-accent: #83bcff; }
+[data-accent="mint"] { --color-accent: #68efc2; }
+[data-accent="amber"] { --color-accent: #ffbd63; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise-in,
+  .sheet-up,
+  .fade-in {
+    animation-duration: 0.01ms !important;
+  }
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
 }
 
@@ -142,7 +181,7 @@ body {
   --doran-primary-contrast: var(--color-on-accent);
   --doran-primary-hover: var(--color-accent-strong);
   --doran-primary-soft: var(--color-accent-dim);
-  --doran-focus-ring: 0 0 0 3px rgb(232 163 61 / 0.25);
+  --doran-focus-ring: 0 0 0 3px var(--color-accent-line);
   /* the NLP input defaults to a fixed 22rem, which leaves the date field
      narrower than every other field in the form. Tailwind's `w-full` can't
      fix it: utilities live in @layer utilities, and Doran's unlayered rule
@@ -154,7 +193,7 @@ body {
   --doran-day-color: var(--color-ink);
   --doran-day-hover-bg: var(--color-raised);
   --doran-day-today-color: var(--color-accent);
-  --doran-day-today-ring: 1px solid rgb(232 163 61 / 0.5);
+  --doran-day-today-ring: 1px solid var(--color-accent);
   --doran-day-selected-bg: var(--color-accent);
   --doran-day-selected-color: var(--color-on-accent);
   --doran-input-bg: var(--color-raised);
@@ -163,4 +202,68 @@ body {
   --doran-sheet-bg: var(--color-surface);
   --doran-sheet-backdrop: rgb(10 8 6 / 0.72);
   --doran-placeholder-color: var(--color-ink-38);
+}
+
+/* Motion follows the control that changed. Keep totals and touch targets stable. */
+@media (prefers-reduced-motion: no-preference) {
+  .view-tabs button, .tracker button:not(:disabled):not(.owl-button) {
+    transition-property: color, background-color, border-color, scale, box-shadow;
+    transition-duration: 150ms;
+    transition-timing-function: var(--ease-out-soft);
+  }
+  .tracker button:active:not(:disabled):not(.owl-button):not([role="radio"]):not(.w-full) {
+    scale: .97;
+    transition-duration: 75ms;
+  }
+  .view-tabs [aria-current="page"] svg {
+    animation: settle 280ms var(--ease-out-soft);
+  }
+  .segment-track { transition: transform 230ms var(--ease-out-soft); }
+  .category-bar {
+    transform-origin: right;
+    animation: reveal-bar 420ms var(--ease-out-soft);
+  }
+  .swap-in { animation: swap-in 190ms var(--ease-out-soft); }
+  .toast-in { animation: toast-in 240ms var(--ease-out-soft); }
+  #subscription-icons, .tracker [role="listbox"] {
+    animation: unfold 165ms var(--ease-out-soft);
+    transform-origin: top;
+  }
+  .sheet::backdrop { animation: fade-in 170ms ease-out; }
+  .sheet-up { animation-duration: 240ms; }
+  .rise-in { animation-duration: 230ms; }
+  @media(min-width:640px) {
+    .sheet-up { animation: dialog-in 195ms var(--ease-out-soft); }
+  }
+  @media(hover:hover) {
+    .service-avatar, .tracker .lucide-chevron-left, #subscription-icons button svg,
+    .tracker header .lucide-plus {
+      transition: transform 205ms var(--ease-out-soft);
+    }
+    button:hover .service-avatar, #subscription-icons button:hover svg {
+      transform: translateY(-1px) scale(1.06);
+    }
+    .tracker button:hover .lucide-chevron-left {transform:translateX(-3px)}
+    .tracker header button:hover .lucide-plus {transform:rotate(90deg)}
+  }
+}
+@keyframes settle {
+  0% {transform:scale(.88)}
+  60% {transform:scale(1.09)}
+  100% {transform:none}
+}
+@keyframes swap-in {
+  from {opacity:.45;transform:translateY(4px)}
+}
+@keyframes reveal-bar {from {transform:scaleX(0)}}
+@keyframes toast-in {from {opacity:0;transform:translateY(10px) scale(.98)}}
+@keyframes unfold {from {opacity:0;transform:translateY(-3px) scale(.985)}}
+@keyframes dialog-in {from {opacity:0;transform:scale(.975)}}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, *::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .tracker button:active {scale:1}
 }

@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { DoranDate } from '@doranjs/core'
+import { botReply, reminderMessage, createDispatcher } from './bot.ts'
 import cron from 'node-cron'
 import express from 'express'
 import cors from 'cors'
@@ -31,6 +31,7 @@ db.exec(`
     telegram_chat_id TEXT,
     subscriptions TEXT NOT NULL DEFAULT '[]'
   );
+  CREATE TABLE IF NOT EXISTS muted_chats (chat_id TEXT PRIMARY KEY);
   CREATE TABLE IF NOT EXISTS devices (
     token TEXT PRIMARY KEY,
     space_id TEXT NOT NULL REFERENCES spaces(id),
@@ -41,6 +42,8 @@ db.exec(`
 for (const stmt of [
   `ALTER TABLE spaces ADD COLUMN reminder_times TEXT NOT NULL DEFAULT '09:00'`,
   `ALTER TABLE spaces ADD COLUMN last_reminder_key TEXT`,
+  `ALTER TABLE spaces ADD COLUMN telegram_link TEXT`,
+  `ALTER TABLE spaces ADD COLUMN telegram_link_expiry INTEGER`,
 ]) {
   try {
     db.exec(stmt)
@@ -231,10 +234,31 @@ app.post('/api/devices', (req, res) => {
   res.status(201).json({ deviceToken: token })
 })
 
+function alertStatus(chatId) {
+  return {
+    telegramChatId: chatId,
+    telegramAvailable: Boolean(BOT_TOKEN),
+    remindersPaused: Boolean(chatId && db.prepare('SELECT 1 FROM muted_chats WHERE chat_id = ?').get(chatId)),
+  }
+}
+
+app.post('/api/telegram/link',auth,(req,res)=>{
+  if(!BOT_TOKEN) return res.sendStatus(503)
+  if(req.space.telegram_chat_id) return res.sendStatus(409)
+  const code=newToken()
+  db.prepare('UPDATE spaces SET telegram_link=?, telegram_link_expiry=? WHERE id=?')
+    .run(code,Date.now()+600000,req.space.id)
+  res.set('Cache-Control','no-store').json({code})
+})
+
+app.get('/api/telegram/status',auth,(req,res)=>{
+  res.set('Cache-Control','no-store').json(alertStatus(req.space.telegram_chat_id))
+})
+
 app.get('/api/subscriptions', auth, (req, res) => {
   res.json({
     subscriptions: JSON.parse(req.space.subscriptions),
-    telegramChatId: req.space.telegram_chat_id,
+    ...alertStatus(req.space.telegram_chat_id),
     reminderTimes: req.space.reminder_times,
     shareId: req.space.share_id,
     serverTime: Date.now(),
@@ -254,10 +278,10 @@ app.put('/api/subscriptions', auth, (req, res) => {
     if (!existing || (s.updatedAt ?? 0) >= (existing.updatedAt ?? 0)) byUid.set(s.uid, s)
   }
   const merged = [...byUid.values()]
-  const telegramChatId =
-    typeof req.body?.telegramChatId === 'string'
-      ? req.body.telegramChatId.trim() || null
-      : req.space.telegram_chat_id
+  // The private bot handshake is the only way to bind a new chat.
+  const unlink=req.body?.telegramChatId === ''
+  const telegramChatId = unlink ? null : req.space.telegram_chat_id
+  if(unlink)db.prepare('UPDATE spaces SET telegram_link=NULL, telegram_link_expiry=NULL WHERE id=?').run(req.space.id)
   // only touch reminder times when the client actually sent them
   const reminderTimes =
     typeof req.body?.reminderTimes === 'string'
@@ -269,7 +293,7 @@ app.put('/api/subscriptions', auth, (req, res) => {
   ).run(JSON.stringify(merged), telegramChatId, reminderTimes, req.space.id)
   res.json({
     subscriptions: merged,
-    telegramChatId,
+    ...alertStatus(telegramChatId),
     reminderTimes,
     serverTime: Date.now(),
   })
@@ -295,88 +319,70 @@ app.get('/api/shared/:shareId', (req, res) => {
   if (!space) return res.status(404).json({ error: 'یافت نشد' })
   const active = JSON.parse(space.subscriptions).filter((s) => !s.deleted)
   trackServer(db, 'share_viewed', { items: active.length })
-  res.json({ subscriptions: active, telegramChatId: space.telegram_chat_id })
+  res.json({ subscriptions: active })
 })
 
 // ---------- telegram reminders ----------
 
-const daysUntil = (iso) => {
-  let d = DoranDate.fromEpochMs(Date.parse(iso)).startOf('day')
-  const today = DoranDate.now().startOf('day')
-  let guard = 0
-  while (d.isBefore(today) && guard++ < 1000) d = d.addMonths(1)
-  return Math.round((d.epochMs - today.epochMs) / 86_400_000)
-}
-
-async function sendTelegram(chatId, text) {
+async function sendTelegram(chatId, text, reply_markup = undefined) {
   if (!BOT_TOKEN) return
   try {
-    await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+    const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text }),
+      body: JSON.stringify({ chat_id: chatId, text, reply_markup }),
+      signal: AbortSignal.timeout(10000),
     })
+    return response.ok
   } catch (err) {
     console.error('telegram send failed:', err.message)
   }
 }
 
-// /start handler: reply with the chat id so users can paste it into settings
 let lastUpdateId = 0
+let polling = false
 async function pollTelegram() {
-  if (!BOT_TOKEN) return
+  if (!BOT_TOKEN || polling) return
+  polling = true
   try {
     const res = await fetch(
       `https://api.telegram.org/bot${BOT_TOKEN}/getUpdates?offset=${lastUpdateId + 1}&timeout=0`,
+      {signal: AbortSignal.timeout(15000)},
     )
     const data = await res.json()
     for (const u of data.result ?? []) {
       lastUpdateId = Math.max(lastUpdateId, u.update_id)
-      const chatId = u.message?.chat?.id
-      if (chatId && String(u.message?.text ?? '').startsWith('/start'))
-        await sendTelegram(
-          chatId,
-          `شناسه چت شما: ${chatId}\nاین عدد رو در تنظیمات اشتراکینو وارد کن تا یادآوری روزانه بگیری.\n\n${BASE_URL}`,
-        )
+      const reply = botReply(db, u.message, BASE_URL)
+      if(reply) await sendTelegram(reply.chatId, reply.text, reply.reply_markup)
     }
   } catch (err) {
     console.error('telegram poll failed:', err.message)
+  } finally {
+    polling = false
   }
 }
 
-const fa = new Intl.NumberFormat('fa-IR')
+const deliver = createDispatcher(async (space) => {
+  const alert = reminderMessage(JSON.parse(space.subscriptions), BASE_URL)
+  if (!alert) return true
+  const sent = await sendTelegram(space.telegram_chat_id, alert.text)
+  if (sent) trackServer(db,'reminder_sent',{items:alert.count})
+  return Boolean(sent)
+})
 
-/** message due renewals for one space; returns whether anything was sent */
-async function remindSpace(space) {
-  const subs = JSON.parse(space.subscriptions).filter((s) => !s.deleted && s.status === 'active')
-  const due = subs.filter((s) => s.reminderDaysBefore >= daysUntil(s.nextRenewalDate))
-  if (due.length === 0) return false
-  const lines = due.map((s) => {
-    const days = daysUntil(s.nextRenewalDate)
-    const when = days <= 0 ? 'امروز' : days === 1 ? 'فردا' : `${fa.format(days)} روز دیگه`
-    return `• ${s.name} — ${when} تمدید می‌شه`
-  })
-  await sendTelegram(
-    space.telegram_chat_id,
-    `یادآوری اشتراکینو:\n\n${lines.join('\n')}\n\nمدیریت اشتراک‌ها:\n${BASE_URL}`,
-  )
-  trackServer(db, 'reminder_sent', { items: due.length })
-  return true
-}
-
-/** every minute: fire each space's reminders when the clock hits one of its times */
 async function dispatchReminders() {
-  if (!BOT_TOKEN) return
-  const now = nowHHMM()
-  const today = new Date().toISOString().slice(0, 10)
-  const spaces = db.prepare(`SELECT * FROM spaces WHERE telegram_chat_id IS NOT NULL`).all()
+  const now=nowHHMM()
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone: process.env.TZ ?? 'Asia/Tehran'}).format(new Date())
+  const spaces=db.prepare(`SELECT * FROM spaces WHERE telegram_chat_id IS NOT NULL
+    AND telegram_chat_id NOT IN (SELECT chat_id FROM muted_chats)`).all()
   for (const space of spaces) {
-    const times = String(space.reminder_times || '09:00').split(',')
-    if (!times.includes(now)) continue
-    const key = `${today}T${now}`
-    if (space.last_reminder_key === key) continue
-    await remindSpace(space)
-    db.prepare(`UPDATE spaces SET last_reminder_key = ? WHERE id = ?`).run(key, space.id)
+    try {
+      const key=await deliver(space,today,now)
+      if(key)db.prepare('UPDATE spaces SET last_reminder_key = ? WHERE id = ? AND telegram_chat_id = ?')
+        .run(key,space.id,space.telegram_chat_id)
+    } catch (error) {
+      console.error('reminder dispatch failed:',error.message)
+    }
   }
 }
 
@@ -384,7 +390,7 @@ if (BOT_TOKEN) {
   cron.schedule('* * * * *', () => void dispatchReminders())
   console.log('reminder dispatcher scheduled: every minute, per-space times')
   // poll frequently so a fresh /start gets its chat-id reply within seconds
-  const pollMs = Number(process.env.TELEGRAM_POLL_MS ?? 10_000)
+  const pollMs = Number(process.env.TELEGRAM_POLL_MS ?? 3000)
   setInterval(() => void pollTelegram(), pollMs)
   void pollTelegram()
   console.log(`telegram /start poller scheduled: every ${pollMs}ms`)

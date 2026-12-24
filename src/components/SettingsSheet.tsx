@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Bell, Check, Copy, Link2, RefreshCw, RefreshCcwDot, Trash2, X } from 'lucide-react'
 import {
   analyticsBlockedByBrowser,
@@ -9,7 +9,16 @@ import {
 import { db } from '../lib/db'
 import { parseTimes } from '../lib/reminderTimes'
 import { syncLiveRates } from '../lib/rates'
-import { createShare, createSpace, getLastSyncAt, joinSpace, removeShare, syncNow } from '../lib/sync'
+import {
+  createShare,
+  createSpace,
+  getLastSyncAt,
+  joinSpace,
+  removeShare,
+  syncNow,
+  requestTelegramLink,
+  refreshTelegram,
+} from '../lib/sync'
 import { formatNumber, parseUserNumber } from '../lib/format'
 import type { Settings } from '../lib/types'
 
@@ -20,7 +29,7 @@ interface Props {
 }
 
 const inputCls =
-  'w-full rounded-[var(--radius-control)] border border-line-strong bg-canvas px-3 py-2.5 text-sm text-ink outline-none transition-shadow focus-visible:border-accent/60 focus-visible:shadow-[0_0_0_3px_rgb(232_163_61/0.18)]'
+  'w-full rounded-[var(--radius-control)] border border-line-strong bg-canvas px-3 py-2.5 text-sm text-ink outline-none transition-shadow focus-visible:border-accent/60 focus-visible:shadow-[0_0_0_3px_var(--color-accent-line)]'
 
 const smallBtn =
   'flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong px-3 py-1.5 text-xs font-medium text-ink-60 transition-colors hover:border-accent/50 hover:text-accent disabled:opacity-50 disabled:hover:border-line-strong disabled:hover:text-ink-60'
@@ -37,7 +46,25 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
   // chat settings are drafted locally; null = show the stored value
-  const [tgDraft, setTgDraft] = useState<string | null>(null)
+  const [link, setLink] = useState<{ url: string; device?: string; expires: number }>()
+  const pendingLink =
+    link && link.device === settings.deviceToken && !settings.telegramChatId ? link.url : undefined
+  useEffect(() => {
+    if (!link) return
+    const timeout = setTimeout(() => setLink(undefined), Math.max(0, link.expires - Date.now()))
+    return () => clearTimeout(timeout)
+  }, [link])
+  useEffect(() => {
+    if (!open || !settings.deviceToken || !settings.telegramAvailable) return
+    const refresh = () =>
+      void refreshTelegram(settings).catch(() => setError('بررسی اتصال تلگرام ممکن نشد.'))
+    window.addEventListener('focus', refresh)
+    const interval = pendingLink ? setInterval(refresh, 4000) : undefined
+    return () => {
+      window.removeEventListener('focus', refresh)
+      clearInterval(interval)
+    }
+  }, [open, pendingLink, settings])
   const [timesDraft, setTimesDraft] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [statsOn, setStatsOn] = useState(analyticsEnabled)
@@ -61,34 +88,20 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
   const setManualRate = (patch: Partial<Settings>) =>
     void db.settings.put({ ...settings, ...patch, manualRates: true })
 
-  const tgValue = tgDraft ?? settings.telegramChatId ?? ''
   const timesValue = timesDraft ?? settings.reminderTimes ?? '09:00'
   const times = parseTimes(timesValue)
   // typed text that parses to nothing — nothing readable to save
   const timesInvalid = timesDraft !== null && times.length === 0
-  const chatDirty =
-    (tgDraft !== null && tgDraft.trim() !== (settings.telegramChatId ?? '')) ||
-    (timesDraft !== null && timesDraft.trim() !== (settings.reminderTimes ?? '09:00'))
+  const chatDirty = timesDraft !== null && timesDraft.trim() !== (settings.reminderTimes ?? '09:00')
 
   const saveChatSettings = async () => {
     // store the canonical badge list, not the raw text, and push to the server
     // right away so the dispatcher picks the new times up on the next minute
-    const next = {
-      ...settings,
-      telegramChatId: tgValue.trim() || undefined,
-      reminderTimes: times.join(',') || settings.reminderTimes,
-    }
-    await db.settings.put(next)
-    // the chat id itself is never sent — only that a link now exists, and how
-    // many reminder times this space asked for
-    track(next.telegramChatId ? 'telegram_link' : 'telegram_unlink', {
-      times: times.length,
-    })
-    setTgDraft(null)
+    const next = { ...settings, reminderTimes: times.join(',') || settings.reminderTimes }
+    if ((await syncNow(next, 'times')) !== 'ok') throw new Error('Reminder settings sync failed')
     setTimesDraft(null)
     setSaved(true)
     setTimeout(() => setSaved(false), 1500)
-    void syncNow(next)
   }
 
   const run = async (fn: () => Promise<void>) => {
@@ -120,13 +133,13 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
       <button
         aria-label="بستن"
         onClick={onClose}
-        className="absolute inset-0 bg-[rgb(10_8_6/0.72)] backdrop-blur-sm"
+        className="absolute inset-0 bg-[rgb(0_0_0/0.72)] backdrop-blur-sm"
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="تنظیمات"
-        className="rise-in relative max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-[var(--radius-card)] border border-line bg-surface p-6 sm:rounded-[var(--radius-card)]"
+        className="sheet-up relative max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-[var(--radius-card)] border border-line bg-surface p-6 sm:rounded-[var(--radius-card)]"
       >
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-xl font-extrabold">تنظیمات</h2>
@@ -141,11 +154,67 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
 
         <div className="space-y-6">
           {error && (
-            <p role="alert" className="rounded-[var(--radius-control)] bg-danger/10 p-3 text-xs text-danger">
+            <p
+              role="alert"
+              className="rounded-[var(--radius-control)] bg-danger/10 p-3 text-xs text-danger"
+            >
               {error}
             </p>
           )}
 
+          <fieldset>
+            <legend className="mb-3 text-sm font-bold">رنگ اصلی</legend>
+            <div className="grid grid-cols-4 gap-2">
+              {(
+                [
+                  ['violet', 'بنفش', '#bba4ff'],
+                  ['mint', 'نعنایی', '#68efc2'],
+                  ['blue', 'آبی', '#83bcff'],
+                  ['amber', 'کهربایی', '#ffbd63'],
+                ] as const
+              ).map(([key, label, color]) => {
+                const selected = (settings.accent ?? 'violet') === key
+                return (
+                  <button
+                    type="button"
+                    key={key}
+                    aria-pressed={selected}
+                    onClick={() => void db.settings.update('app', { accent: key })}
+                    className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-line py-3 text-xs hover:bg-raised aria-pressed:border-accent aria-pressed:bg-accent-dim"
+                  >
+                    <span
+                      className="grid size-6 place-items-center rounded-full text-on-accent"
+                      style={{ background: color }}
+                    >
+                      {selected && <Check size={16} />}
+                    </span>
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+          </fieldset>
+          <button
+            type="button"
+            className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-line p-3 text-xs hover:bg-raised"
+            onClick={() =>
+              document.getElementById('telegram-setup')?.scrollIntoView({ block: 'start' })
+            }
+          >
+            <span className="flex items-center gap-2 font-bold">
+              <Bell size={16} />
+              یادآوری تلگرام
+            </span>
+            <span className="text-accent">
+              {settings.telegramAvailable === false
+                ? 'ربات غیرفعال است'
+                : !settings.telegramChatId
+                  ? 'راه‌اندازی'
+                  : settings.remindersPaused
+                    ? 'متوقف'
+                    : 'متصل'}
+            </span>
+          </button>
           <ToggleRow
             label="نمایش اعداد فارسی"
             checked={settings.persianDigits}
@@ -179,7 +248,12 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
                     ? `نرخ لحظه‌ای نرخ‌آیو · آخرین به‌روزرسانی ${updated}`
                     : 'نرخ لحظه‌ای از نرخ‌آیو گرفته می‌شود.'}
               </p>
-              <button type="button" onClick={() => void sync()} disabled={syncing} className={smallBtn}>
+              <button
+                type="button"
+                onClick={() => void sync()}
+                disabled={syncing}
+                className={smallBtn}
+              >
                 <RefreshCw className={`size-3.5 ${syncing ? 'animate-spin' : ''}`} aria-hidden />
                 {syncing ? 'در حال دریافت…' : 'نرخ لحظه‌ای'}
               </button>
@@ -229,13 +303,18 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
             </div>
           </fieldset>
 
-          <fieldset className="rounded-[var(--radius-card)] border border-line p-4">
-            <legend className="px-2 text-xs font-medium text-ink-60">همگام‌سازی بین دستگاه‌ها</legend>
+          <fieldset
+            id="telegram-setup"
+            className="scroll-mt-4 rounded-[var(--radius-card)] border border-line p-4"
+          >
+            <legend className="px-2 text-xs font-medium text-ink-60">
+              همگام‌سازی و یادآوری تلگرام
+            </legend>
 
             {!settings.deviceToken ? (
               <div className="space-y-3">
                 <p className="text-xs leading-relaxed text-ink-38">
-                  با ساخت یک فضای همگام‌سازی، اشتراک‌هات بین همه دستگاه‌هات یکی می‌مونه. روی
+                  برای یادآوری تلگرام، یک فضای همگام‌سازی بساز تا اشتراک‌ها روی سرور ذخیره شوند. روی
                   دستگاه بعدی فقط کلید رو وارد کن.
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -305,31 +384,70 @@ export default function SettingsSheet({ open, settings, onClose }: Props) {
                   </button>
                 </div>
 
-                <div>
-                  <label htmlFor="tg-chat" className="mb-2 block text-xs text-ink-60">
-                    شناسه چت تلگرام (برای یادآوری روزانه)
-                  </label>
-                  <input
-                    id="tg-chat"
-                    value={tgValue}
-                    onChange={(e) => setTgDraft(e.target.value)}
-                    placeholder="مثلاً ۱۲۳۴۵۶۷۸۹"
-                    dir="ltr"
-                    className={inputCls}
-                  />
-                  <p className="mt-2 text-[11px] leading-relaxed text-ink-38">
-                    در تلگرام به{' '}
-                    <a
-                      href={BOT_URL}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-bold text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
-                    >
-                      ربات اشتراکینو
-                    </a>{' '}
-                    پیام بده («/start») — چند ثانیه بعد شناسه چتت رو برمی‌گردونه. همون عدد رو اینجا
-                    وارد کن.
-                  </p>
+                <div className="space-y-3 border-t border-line pt-4 text-xs leading-6">
+                  <h3 className="flex items-center gap-2 text-sm font-bold">
+                    <Bell size={16} />
+                    یادآوری تلگرام
+                  </h3>
+                  {settings.telegramAvailable === false && !settings.telegramChatId ? (
+                    <p className="text-ink-60">ربات روی این سرور فعال نیست.</p>
+                  ) : settings.telegramChatId ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <a className="text-accent" href={BOT_URL} target="_blank" rel="noreferrer">
+                        {settings.telegramAvailable === false
+                          ? 'ربات غیرفعال است'
+                          : settings.remindersPaused
+                            ? 'متوقف · فعال‌سازی در ربات'
+                            : 'متصل · باز کردن ربات'}
+                      </a>
+                      <button
+                        disabled={busy}
+                        className={smallBtn}
+                        onClick={() =>
+                          void run(async () => {
+                            if ((await syncNow(settings, 'unlink')) !== 'ok')
+                              throw new Error('unlink failed')
+                            setLink(undefined)
+                            track('telegram_unlink')
+                          })
+                        }
+                      >
+                        قطع اتصال
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-ink-60">
+                        لینک خصوصی را باز کن و در ربات Start را بزن. لینک فقط یک بار و تا ۱۰ دقیقه
+                        اعتبار دارد.
+                      </p>
+                      {pendingLink && (
+                        <a
+                          className="block rounded-xl bg-accent p-2 text-center font-bold text-on-accent"
+                          target="_blank"
+                          rel="noreferrer"
+                          href={pendingLink}
+                        >
+                          باز کردن تلگرام
+                        </a>
+                      )}
+                      <button
+                        className={smallBtn}
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () =>
+                            setLink({
+                              url: await requestTelegramLink(settings),
+                              device: settings.deviceToken,
+                              expires: Date.now() + 600000,
+                            }),
+                          )
+                        }
+                      >
+                        {pendingLink ? 'ساخت لینک تازه' : 'اتصال به تلگرام'}
+                      </button>
+                    </>
+                  )}
                 </div>
 
                 <div>
