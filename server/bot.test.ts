@@ -2,7 +2,14 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { DoranDate } from '@doranjs/core'
-import { botReply, daysUntil, reminderMessage, createDispatcher, telegramPayload } from './bot.ts'
+import {
+  accountCallback,
+  botReply,
+  daysUntil,
+  reminderMessage,
+  createDispatcher,
+  telegramPayload,
+} from './bot.ts'
 
 const db = new DatabaseSync(':memory:')
 db.exec(
@@ -169,4 +176,90 @@ test('all commands disable previews and preserve the appropriate controls', () =
     assert.equal(entity.url, 'https://example.org')
     assert.equal(payload.text.slice(entity.offset).length, entity.length)
   }
+})
+
+function addSpace(id, name) {
+  db.prepare("INSERT INTO spaces VALUES (?,?,'11:00',NULL,NULL)").run(
+    String(id),
+    JSON.stringify([{ ...sub, name }]),
+  )
+}
+function press(button, id, type = 'private', from = id) {
+  return accountCallback(
+    db,
+    { message: { chat: { id, type } }, from: { id: from }, data: button.callback_data },
+    'https://example.org',
+  )
+}
+test('a lost account can be disconnected without its token and replaced via the usual private link', () => {
+  addSpace(51, 'Old subscription')
+  reply('/pause', 51)
+  const menu = reply('/start', 51).reply_markup.keyboard
+  const prompt = reply(menu[2][0].text, 51)
+  assert.match(prompt.text, /Old subscription/)
+  const confirm = prompt.reply_markup.inline_keyboard[0][0]
+  assert.ok(Buffer.byteLength(confirm.callback_data) <= 64)
+  assert.match(press(confirm, 51).text, /اتصال قطع شد/)
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM muted_chats WHERE chat_id='51'").get().n, 0)
+  assert.doesNotMatch(reply('/week', 51).text, /Old subscription/)
+  assert.match(
+    db
+      .prepare(
+        "SELECT subscriptions FROM spaces WHERE telegram_chat_id IS NULL AND subscriptions LIKE '%Old subscription%'",
+      )
+      .get().subscriptions,
+    /Old subscription/,
+  )
+  const code = 'b'.repeat(32)
+  db.prepare("INSERT INTO spaces VALUES (NULL,?,'13:00',?,?)").run(
+    JSON.stringify([{ ...sub, name: 'New subscription' }]),
+    code,
+    Date.now() + 60000,
+  )
+  assert.match(reply('/start ' + code, 51).text, /13:00/)
+  assert.match(press(confirm, 51).text, /معتبر نیست/)
+  assert.match(reply('/week', 51).text, /New subscription/)
+})
+test('disconnect is scoped to the selected space, private chat and current confirmation', () => {
+  addSpace(52, 'Keep me')
+  addSpace(52, 'Remove me')
+  addSpace(53, 'Separate chat')
+  const menu = reply('/switch', 52)
+  assert.match(menu.text, /Keep me/)
+  assert.match(menu.text, /Remove me/)
+  assert.doesNotMatch(menu.text, /Separate chat/)
+  const confirm = press(menu.reply_markup.inline_keyboard[1][0], 52)
+  assert.match(confirm.text, /Remove me/)
+  const button = confirm.reply_markup.inline_keyboard[0][0]
+  assert.equal(press(button, 52, 'group'), undefined)
+  assert.equal(press(button, 52, 'private', 53), undefined)
+  assert.match(press(button, 53).text, /معتبر نیست/)
+  assert.match(reply('/week', 52).text, /Remove me/)
+  const done = press(button, 52)
+  assert.match(done.text, /بقیه/)
+  assert.doesNotMatch(reply('/week', 52).text, /Remove me/)
+  assert.match(reply('/week', 52).text, /Keep me/)
+  assert.match(reply('/week', 53).text, /Separate chat/)
+})
+test('cancelled, superseded and expired controls cannot disconnect a space', (t) => {
+  addSpace(54, 'Still connected')
+  const first = reply('/unlink', 54).reply_markup.inline_keyboard
+  press(first.at(-1)[0], 54)
+  assert.match(press(first[0][0], 54).text, /معتبر نیست/)
+  const stale = reply('/switch', 54).reply_markup.inline_keyboard[0][0]
+  const current = reply('/switch', 54).reply_markup.inline_keyboard[0][0]
+  assert.match(press(stale, 54).text, /معتبر نیست/)
+  const later = Date.now() + 301000
+  t.mock.method(Date, 'now', () => later)
+  assert.match(press(current, 54).text, /معتبر نیست/)
+  assert.match(reply('/week', 54).text, /Still connected/)
+})
+test('space selection pages do not lose the selection when going back', () => {
+  for (let i = 1; i <= 9; i++) addSpace(55, 'Space ' + i)
+  const page = reply('/switch', 55)
+  const second = press(page.reply_markup.inline_keyboard[8][0], 55)
+  assert.match(second.text, /Space 9/)
+  const confirm = press(second.reply_markup.inline_keyboard[0][0], 55)
+  assert.match(confirm.text, /Space 9/)
+  assert.match(press(confirm.reply_markup.inline_keyboard[1][0], 55).text, /Space 9/)
 })

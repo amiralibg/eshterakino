@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { botReply, reminderMessage, createDispatcher, telegramPayload } from './bot.ts'
+import { accountCallback, clearSwitchMenu, botReply, reminderMessage, createDispatcher, telegramPayload } from './bot.ts'
 import cron from 'node-cron'
 import express from 'express'
 import cors from 'cors'
@@ -281,6 +281,7 @@ app.put('/api/subscriptions', auth, (req, res) => {
   // The private bot handshake is the only way to bind a new chat.
   const unlink=req.body?.telegramChatId === ''
   const telegramChatId = unlink ? null : req.space.telegram_chat_id
+  if (unlink && req.space.telegram_chat_id) clearSwitchMenu(req.space.telegram_chat_id)
   if(unlink)db.prepare('UPDATE spaces SET telegram_link=NULL, telegram_link_expiry=NULL WHERE id=?').run(req.space.id)
   // only touch reminder times when the client actually sent them
   const reminderTimes =
@@ -324,19 +325,23 @@ app.get('/api/shared/:shareId', (req, res) => {
 
 // ---------- telegram reminders ----------
 
-async function sendTelegram(chatId, message) {
+async function telegramRequest(method, payload) {
   if (!BOT_TOKEN) return
   try {
-    const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+    const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(telegramPayload(chatId, message)),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(10000),
     })
     return response.ok
   } catch (err) {
-    console.error('telegram send failed:', err.message)
+    console.error('telegram request failed:', method, err.message)
   }
+}
+
+function sendTelegram(chatId, message) {
+  return telegramRequest('sendMessage', telegramPayload(chatId, message))
 }
 
 let lastUpdateId = 0
@@ -345,14 +350,17 @@ async function pollTelegram() {
   if (!BOT_TOKEN || polling) return
   polling = true
   try {
+    const types = encodeURIComponent(JSON.stringify(['message', 'callback_query']))
     const res = await fetch(
-      `https://api.telegram.org/bot${BOT_TOKEN}/getUpdates?offset=${lastUpdateId + 1}&timeout=0`,
+      `https://api.telegram.org/bot${BOT_TOKEN}/getUpdates?offset=${lastUpdateId + 1}&timeout=0&allowed_updates=${types}`,
       {signal: AbortSignal.timeout(15000)},
     )
     const data = await res.json()
     for (const u of data.result ?? []) {
       lastUpdateId = Math.max(lastUpdateId, u.update_id)
-      const reply = botReply(db, u.message, BASE_URL)
+      const query = u.callback_query
+      if (query) void telegramRequest('answerCallbackQuery', { callback_query_id: query.id })
+      const reply = query ? accountCallback(db, query, BASE_URL) : botReply(db, u.message, BASE_URL)
       if (reply) await sendTelegram(reply.chatId, reply)
     }
   } catch (err) {
@@ -373,10 +381,15 @@ const deliver = createDispatcher(async (space) => {
 async function dispatchReminders() {
   const now=nowHHMM()
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone: process.env.TZ ?? 'Asia/Tehran'}).format(new Date())
-  const spaces=db.prepare(`SELECT * FROM spaces WHERE telegram_chat_id IS NOT NULL
-    AND telegram_chat_id NOT IN (SELECT chat_id FROM muted_chats)`).all()
-  for (const space of spaces) {
+  // Recheck each binding after awaiting earlier deliveries. A user may have
+  // disconnected or muted the space while the queue was draining.
+  const spaces = db.prepare('SELECT id, telegram_chat_id FROM spaces WHERE telegram_chat_id IS NOT NULL').all()
+  const current = db.prepare(`SELECT * FROM spaces WHERE id=? AND telegram_chat_id=?
+    AND telegram_chat_id NOT IN (SELECT chat_id FROM muted_chats)`)
+  for (const entry of spaces) {
     try {
+      const space = current.get(entry.id, entry.telegram_chat_id)
+      if (!space) continue
       const key=await deliver(space,today,now)
       if(key)db.prepare('UPDATE spaces SET last_reminder_key = ? WHERE id = ? AND telegram_chat_id = ?')
         .run(key,space.id,space.telegram_chat_id)

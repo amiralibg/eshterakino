@@ -1,6 +1,8 @@
+import { randomBytes } from 'node:crypto'
 import { DoranDate } from '@doranjs/core'
 
 const labels = {
+  '/switch': '🔄 تغییر یا قطع اتصال',
   '/week': '📅 هفت روز آینده',
   '/settings': '🕘 زمان یادآوری',
   '/pause': '🔕 توقف یادآوری‌ها',
@@ -121,6 +123,120 @@ function withWebsite(text, label, baseUrl) {
   }
 }
 
+// Only temporary button references leave the server. Neither device tokens nor
+// sync keys are involved. A restart expires the menu without changing any links.
+const menus = new Map()
+const menuLifetime = 5 * 60_000
+const pageSize = 8
+
+export function clearSwitchMenu(chatId) {
+  menus.delete(String(chatId))
+}
+
+function linkedSpaces(db, chatId) {
+  return db
+    .prepare(
+      'SELECT rowid, subscriptions, reminder_times FROM spaces WHERE telegram_chat_id = ? ORDER BY rowid',
+    )
+    .all(chatId)
+}
+
+function describeSpace(space) {
+  const subs = JSON.parse(space.subscriptions).filter((s) => s && !s.deleted)
+  const names = subs
+    .slice(0, 3)
+    .map((s) => Array.from(serviceName(s)).slice(0, 22).join(''))
+    .join('، ')
+  const extra = subs.length > 3 ? ' و ' + fa.format(subs.length - 3) + ' مورد دیگر' : ''
+  return (names || 'بدون اشتراک') + extra + ' · ' + space.reminder_times.split(',').join('، ')
+}
+
+function switchMenu(chatId, spaces, page = 0, selected) {
+  const now = Date.now()
+  for (const [id, menu] of menus) if (menu.expires <= now) menus.delete(id)
+  const nonce = randomBytes(12).toString('hex')
+  const rows = []
+  const button = (text, action) => ({ text, callback_data: `account:${nonce}:${action}` })
+  const options = new Map()
+  const target = selected ?? (spaces.length === 1 ? spaces[0] : undefined)
+  let text
+  if (target) {
+    text =
+      'قطع اتصال این فضا؟\n\n' +
+      describeSpace(target) +
+      '\n\nیادآوری‌های این فضا متوقف می‌شن. اشتراک‌ها و اطلاعاتت حذف نمی‌شن. بعدش می‌تونی فضای جدید رو وصل کنی.'
+    rows.push([button('تأیید قطع اتصال', 'confirm')])
+    if (spaces.length > 1) rows.push([button('بازگشت', 'back')])
+  } else {
+    text = 'کدوم فضا رو می‌خوای از تلگرام جدا کنی؟'
+    const start = page * pageSize
+    spaces.slice(start, start + pageSize).forEach((space, i) => {
+      const action = 'pick' + i
+      options.set(action, space.rowid)
+      const number = fa.format(start + i + 1)
+      text += '\n\n' + number + '٫ ' + describeSpace(space)
+      rows.push([button('فضای ' + number, action)])
+    })
+    if (page > 0) rows.push([button('صفحه قبل', 'prev')])
+    if (start + pageSize < spaces.length) rows.push([button('صفحه بعد', 'next')])
+  }
+  rows.push([button('انصراف', 'cancel')])
+  menus.set(chatId, { nonce, expires: now + menuLifetime, options, target: target?.rowid, page })
+  return { chatId, text, reply_markup: { inline_keyboard: rows } }
+}
+
+export function accountCallback(db, query, baseUrl) {
+  const chat = query?.message?.chat
+  if (chat?.type !== 'private' || chat.id !== query.from?.id) return
+  const chatId = String(chat.id)
+  const match = /^account:([a-f0-9]{24}):(pick[0-7]|next|prev|back|confirm|cancel)$/.exec(
+    query.data,
+  )
+  const menu = menus.get(chatId)
+  const expired = {
+    chatId,
+    text: 'این گزینه دیگه معتبر نیست. برای مدیریت اتصال‌ها /switch رو بفرست.',
+  }
+  if (!match || !menu || menu.nonce !== match[1] || menu.expires <= Date.now()) return expired
+  clearSwitchMenu(chatId)
+  const action = match[2]
+  if (action === 'cancel') return { chatId, text: 'اتصال‌ها تغییری نکردند.' }
+  const spaces = linkedSpaces(db, chatId)
+  if (!spaces.length) return expired
+  if (['back', 'next', 'prev'].includes(action)) {
+    const page = menu.page + (action === 'next' ? 1 : action === 'prev' ? -1 : 0)
+    if (page < 0 || page * pageSize >= spaces.length) return expired
+    return switchMenu(chatId, spaces, page)
+  }
+  if (menu.options.has(action)) {
+    const target = spaces.find((s) => s.rowid === menu.options.get(action))
+    return target ? switchMenu(chatId, spaces, menu.page, target) : expired
+  }
+  if (action !== 'confirm' || menu.target == null) return expired
+  const result = db
+    .prepare(
+      `UPDATE spaces SET telegram_chat_id=NULL, telegram_link=NULL, telegram_link_expiry=NULL
+    WHERE rowid=? AND telegram_chat_id=?`,
+    )
+    .run(menu.target, chatId)
+  if (!result.changes) return expired
+  const remaining = spaces.length - 1
+  if (!remaining) db.prepare('DELETE FROM muted_chats WHERE chat_id=?').run(chatId)
+  const status = remaining
+    ? 'اتصال این فضا قطع شد. بقیهٔ اتصال‌ها تغییری نکردند.'
+    : 'اتصال قطع شد. دیگه از این فضا یادآوری نمی‌گیری.'
+  return {
+    chatId,
+    ...withWebsite(
+      status +
+        '\n\nبرای اتصال حساب جدید، در تنظیمات اشتراکینو وارد فضای جدید شو، «اتصال به تلگرام» رو بزن و لینک خصوصی رو باز کن. کلید یا توکن رو اینجا نفرست.',
+      'باز کردن اشتراکینو',
+      baseUrl,
+    ),
+    reply_markup: remaining ? undefined : { remove_keyboard: true },
+  }
+}
+
 export function botReply(db, message, baseUrl) {
   if (message?.chat?.type !== 'private' || !message.text) return
   const chatId = String(message.chat.id)
@@ -141,9 +257,8 @@ export function botReply(db, message, baseUrl) {
         text: 'این لینک منقضی شده یا قبلاً استفاده شده. از تنظیمات اشتراکینو لینک تازه بگیر.',
       }
   }
-  const spaces = db
-    .prepare('SELECT subscriptions, reminder_times FROM spaces WHERE telegram_chat_id = ?')
-    .all(chatId)
+  if (link) clearSwitchMenu(chatId)
+  const spaces = linkedSpaces(db, chatId)
   if (!spaces.length)
     return {
       chatId,
@@ -154,11 +269,12 @@ export function botReply(db, message, baseUrl) {
       ),
       reply_markup: { remove_keyboard: true },
     }
+  if (command === '/switch' || command === '/unlink') return switchMenu(chatId, spaces)
   if (command === '/pause')
     db.prepare('INSERT OR IGNORE INTO muted_chats (chat_id) VALUES (?)').run(chatId)
   if (command === '/resume') db.prepare('DELETE FROM muted_chats WHERE chat_id = ?').run(chatId)
   const paused = !!db.prepare('SELECT 1 FROM muted_chats WHERE chat_id = ?').get(chatId)
-  const rows = [['/week'], ['/settings', paused ? '/resume' : '/pause']]
+  const rows = [['/week'], ['/settings', paused ? '/resume' : '/pause'], ['/switch']]
   const reply = (text, label = 'مدیریت اشتراک‌ها') => ({
     chatId,
     ...withWebsite(text, label, baseUrl),

@@ -87,6 +87,12 @@ then:
 3. In Settings, choose «اتصال به تلگرام», open the private link and press Start in Telegram. The link expires in 10 minutes and can be used once. Keep it private. Use «قطع اتصال» to disconnect. Existing linked chats stay linked. Deploy the web and server updates together.
 4. Telegram sends compact reminders with the amount and time left. Set `BASE_URL` to the public web address for the «مدیریت اشتراک‌ها» button. Bot messages disable link previews. The website keeps its social preview for ordinary shares. Use `/week` for the next seven days, `/settings` to check alert times, and `/pause` or `/resume` to mute or restore alerts for all spaces linked to the chat. The website handles edits and spending reports. Failed sends retry on the next two minute ticks while the server is running.
 
+### Lost access to a space?
+
+Send `/switch` or `/unlink` in your private bot chat, or choose «تغییر یا قطع اتصال». If several spaces are linked, identify the old one by its subscriptions and reminder times. Confirm «تأیید قطع اتصال» within five minutes. This stops reminders for that space only. The subscriptions and device access remain unchanged. You can cancel with «انصراف».
+
+To switch, open the new space in website settings, choose «اتصال به تلگرام», then open its private link and press Start. If the new space is already linked, no further action is needed. Never send the bot a sync key or device token. Disconnecting does not recover the old space.
+
 Run the offline bot tests with `node --test server/bot.test.ts` from the project root.
 
 Sync is full-state push + last-write-wins merge by `uid`; deletes are tombstones. An empty
