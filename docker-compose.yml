@@ -7,9 +7,22 @@ services:
       BASE_URL: ${BASE_URL:-http://localhost:8080}
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-*}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_URL: ${TELEGRAM_BOT_URL:-}
       # /admin is locked behind this; unset means the admin API answers 503
       ADMIN_TOKEN: ${ADMIN_TOKEN:-}
       ANALYTICS_RETENTION_DAYS: ${ANALYTICS_RETENTION_DAYS:-180}
+      # Optional accounts (passwordless email + Google OAuth)
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_WEBHOOK_URL: ${EMAIL_WEBHOOK_URL:-}
+      ALLOW_DEV_OTP_PREVIEW: ${ALLOW_DEV_OTP_PREVIEW:-}
     volumes:
       - eshterakino-data:/data
     networks: [eshterakino]
@@ -24,6 +37,9 @@ services:
       args:
         VITE_SYNC_URL: "" # same-origin — nginx proxies /api to the server
         VITE_BOT_URL: ${VITE_BOT_URL:-https://t.me/eshterakino_bot}
+        # set to https://mahowl.ir only once that address serves this app (README: Moving to a new address)
+        VITE_MOVE_TO: ${VITE_MOVE_TO:-}
+        VITE_MOVE_FROM: ${VITE_MOVE_FROM:-https://eshterakino.amiralibg.xyz}
     depends_on:
       server:
         condition: service_healthy

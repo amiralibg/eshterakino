@@ -1,4 +1,4 @@
-/* اشتراکینو service worker — auto-update:
+/* ماهول service worker — auto-update:
    network-first for pages (a refresh always gets the new build),
    cache-first for hashed /assets/ (immutable), skipWaiting+claim so the
    new version takes over as soon as it's installed. */

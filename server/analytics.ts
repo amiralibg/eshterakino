@@ -1,5 +1,5 @@
 /**
- * Anonymous product analytics for اشتراکینو.
+ * Anonymous product analytics for ماهول.
  *
  * Design constraints, in order:
  *   1. No PII. No IP addresses, no raw user-agent strings, no subscription names

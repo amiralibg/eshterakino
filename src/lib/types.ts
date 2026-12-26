@@ -3,6 +3,15 @@ export type Currency = 'IRT' | 'USD' | 'EUR'
 export type BillingCycle = 'monthly' | 'yearly' | 'weekly' | 'custom'
 export type Status = 'active' | 'paused' | 'cancelled'
 
+export interface TrialInfo {
+  /** Gregorian UTC ISO string for when the free trial ends / first charge happens */
+  endsAt: string
+  /** Optional expected amount once paid billing begins (defaults to subscription amount) */
+  firstPaidAmount?: number
+  /** Optional reminder days before trial ends to cancel in time */
+  cancelRemindDays?: number
+}
+
 export interface Subscription {
   id?: number
   /** sync identity — stable across devices */
@@ -25,6 +34,38 @@ export interface Subscription {
   reminderDaysBefore: number
   status: Status
   notes?: string
+  /** Optional free-trial tracking before the first paid renewal */
+  trial?: TrialInfo
+}
+
+export interface PaymentRecord {
+  id?: number
+  /** stable sync identity */
+  uid: string
+  /** deterministic key `${subscriptionUid}:${jalaliOrIsoScheduledDay}` to prevent double-counting */
+  idempotencyKey: string
+  subscriptionUid: string
+  /** snapshot of subscription name at payment time */
+  subscriptionName: string
+  /** scheduled renewal date (ISO UTC) that was confirmed paid */
+  scheduledDate: string
+  /** timestamp (ISO UTC) when the user confirmed payment */
+  paidAt: string
+  /** stored subscription.nextRenewalDate right before this payment (used by undo) */
+  previousRenewalDate: string
+  /** stored subscription.nextRenewalDate right after this payment */
+  nextRenewalDate: string
+  /** original charge amount & currency at payment time */
+  amount: number
+  currency: Currency
+  /** toman per unit of currency at payment time (1 for IRT, usdRate/eurRate when available) */
+  conversionRate?: number
+  /** toman equivalent at payment time when conversionRate is known */
+  tomanAmount?: number
+  /** last-write-wins timestamp for sync */
+  updatedAt: number
+  /** tombstone set on undo so reversals sync cleanly across devices */
+  deleted?: boolean
 }
 
 export interface Settings {
@@ -45,6 +86,8 @@ export interface Settings {
   /** set by the server once the bot links a chat; never typed by hand any more */
   telegramChatId?: string
   telegramAvailable?: boolean
+  /** server-provided bot link (from TELEGRAM_BOT_URL), overrides build-time default */
+  telegramBotUrl?: string
   /** @username or first name of the linked Telegram chat, for display */
   telegramName?: string
   /** daily reminder times, "HH:MM,HH:MM" (server normalizes; default 09:00) */
@@ -55,9 +98,25 @@ export interface Settings {
   remindersPaused?: boolean
   shareUrl?: string
   lastSyncAt?: string
+  /** ISO timestamp of the latest successful versioned cloud backup */
+  lastBackupAt?: string
+  /** optional monthly spending budget in toman */
+  monthlyBudgetToman?: number
+  /** Jalali day-of-month (1–29) when the budget cycle starts */
+  budgetStartDay?: number
+  /** set at the old address once this list was sent to the new one */
+  movedAt?: string
+  /** true once the user has left the landing page / entered the tracker */
+  onboardingDone?: boolean
+  /** cached display fields for optional signed-in account (session itself is httpOnly cookie) */
+  accountEmail?: string
+  accountName?: string
+  /** dismissed owl guide insight ids */
+  dismissedInsights?: string[]
 }
 
-const DEFAULT_SYNC_SERVER = import.meta.env.VITE_SYNC_URL ?? 'http://localhost:8000'
+const DEFAULT_SYNC_SERVER =
+  import.meta.env?.VITE_SYNC_URL ?? (import.meta.env?.DEV ? '' : 'http://localhost:8000')
 
 export const DEFAULT_SETTINGS: Settings = {
   key: 'app',
@@ -66,6 +125,7 @@ export const DEFAULT_SETTINGS: Settings = {
   eurRate: 120_000,
   manualRates: false,
   syncServer: DEFAULT_SYNC_SERVER,
+  budgetStartDay: 1,
 }
 
 export const CATEGORIES: Category[] = ['streaming', 'software', 'hosting', 'fitness', 'other']

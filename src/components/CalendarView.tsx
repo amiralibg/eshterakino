@@ -4,6 +4,7 @@ import { DoranCalendar } from '@doranjs/react'
 import { dayKey } from '@doranjs/core'
 import type { EnrichedSubscription } from '../hooks/useData'
 import { formatMoney } from '../lib/format'
+import { forecastNextDays } from '../lib/renewal'
 import { CATEGORY_COLORS, CATEGORY_LABELS, CURRENCY_LABELS, type Category } from '../lib/types'
 
 interface Props {
@@ -17,12 +18,15 @@ export default function CalendarView({ subs, persianDigits }: Props) {
   const [selected, setSelected] = useState<{ key: string; label: string } | null>(null)
 
   const byDay = useMemo(() => {
+    // Every charge of the coming year, so the next months are not empty.
     const map = new Map<string, EnrichedSubscription[]>()
-    for (const s of subs.filter((s) => s.status === 'active')) {
-      const k = dayKey({ year: s.renewal.year, month: s.renewal.month, day: s.renewal.day })
+    const { items } = forecastNextDays(subs, { usdRate: 0, eurRate: 0 }, 365)
+    for (const { sub, date, daysLeft } of items) {
+      const k = dayKey({ year: date.year, month: date.month, day: date.day })
+      const charge = { ...(sub as EnrichedSubscription), renewal: date, daysLeft }
       const list = map.get(k)
-      if (list) list.push(s)
-      else map.set(k, [s])
+      if (list) list.push(charge)
+      else map.set(k, [charge])
     }
     return map
   }, [subs])
@@ -52,13 +56,11 @@ export default function CalendarView({ subs, persianDigits }: Props) {
             const items = byDay.get(dayKey(day))
             if (!items?.length) return null
             return (
-              <span aria-hidden className="flex justify-center gap-1 pt-0.5">
-                {items.slice(0, 4).map((it) => (
-                  <span
-                    key={it.id}
-                    className="size-1.5 rounded-full"
-                    style={{ backgroundColor: CATEGORY_COLORS[it.category] }}
-                  />
+              <span aria-hidden className="day-marks">
+                {items.slice(0, 3).map((it) => (
+                  <span key={it.uid} style={{ backgroundColor: CATEGORY_COLORS[it.category] }}>
+                    <ServiceAvatar sub={it} size="sm" />
+                  </span>
                 ))}
               </span>
             )
@@ -68,10 +70,10 @@ export default function CalendarView({ subs, persianDigits }: Props) {
         />
         <div
           aria-hidden
-          className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3"
+          className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3.5 sm:hidden"
         >
           {LEGEND.map((c) => (
-            <span key={c} className="flex items-center gap-1.5 text-[11px] text-ink-38">
+            <span key={c} className="flex items-center gap-1.5 text-xs text-ink-60">
               <span
                 className="size-2 rounded-full"
                 style={{ backgroundColor: CATEGORY_COLORS[c] }}
@@ -82,12 +84,12 @@ export default function CalendarView({ subs, persianDigits }: Props) {
         </div>
       </div>
 
-      <aside key={selected?.key} className="swap-in rounded-[var(--radius-card)] border border-line bg-surface p-5">
+      <aside key={selected?.key} className="swap-in rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-6">
         {selected ? (
           <>
-            <h2 className="mb-4 text-sm font-semibold text-ink-60">تمدیدهای {selected.label}</h2>
+            <h3 className="mb-4 text-sm font-bold text-ink">تمدیدهای {selected.label}</h3>
             {selectedItems.length === 0 ? (
-              <p className="py-8 text-center text-sm text-ink-38">
+              <p className="py-8 text-center text-sm text-ink-60">
                 این روز چیزی تمدید نمی‌شه.
               </p>
             ) : (
@@ -96,16 +98,16 @@ export default function CalendarView({ subs, persianDigits }: Props) {
           </>
         ) : (
           <>
-            <h2 className="mb-4 text-sm font-semibold text-ink-60">تمدیدهای پیشِ‌رو</h2>
+            <h3 className="mb-4 text-sm font-bold text-ink">تمدیدهای پیش‌رو</h3>
             {upcoming.length === 0 ? (
-              <p className="py-8 text-center text-sm text-ink-38">
+              <p className="py-8 text-center text-sm text-ink-60">
                 هنوز اشتراکی اضافه نکردی.
               </p>
             ) : (
               <DayList items={upcoming} persianDigits={persianDigits} />
             )}
             {upcoming.length > 0 && (
-              <p className="mt-4 border-t border-line pt-3 text-xs leading-relaxed text-ink-38">
+              <p className="mt-4 border-t border-line pt-3.5 text-xs leading-relaxed text-ink-60">
                 برای دیدن تمدیدهای یک روز خاص، روی همون روز در تقویم بزن.
               </p>
             )}
@@ -124,19 +126,19 @@ function DayList({
   persianDigits: boolean
 }) {
   return (
-    <ul className="space-y-3">
+    <ul className="divide-y divide-line">
       {items.map((s) => (
-        <li key={s.id} className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <li key={s.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+          <div className="flex min-w-0 items-center gap-3">
             <ServiceAvatar sub={s} size="sm" />
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold">{s.name}</p>
-              <p className="text-[11px] text-ink-38">
+              <p className="truncate text-sm font-bold"><bdi>{s.name}</bdi></p>
+              <p className="text-xs text-ink-60">
                 {s.renewal.format('D MMMM', { digits: persianDigits ? 'persian' : 'latin' })}
               </p>
             </div>
           </div>
-          <p className="shrink-0 text-xs font-bold text-accent tracking-tight">
+          <p className="num shrink-0 text-xs font-bold text-accent">
             {formatMoney(s.amount, persianDigits)} {CURRENCY_LABELS[s.currency]}
           </p>
         </li>

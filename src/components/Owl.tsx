@@ -78,12 +78,20 @@ export function Owl({ pose = 'watch' }: { pose?: Pose }) {
 
 export function OwlButton({ welcome = false }: { welcome?: boolean }) {
   const [taps, setTaps] = useState(0)
+  const recent = useRef<number[]>([])
   return (
     <button
       type="button"
       className={'owl-button ' + (welcome ? 'owl-welcome' : 'owl-brand')}
-      aria-label="سلام به جغد اشتراکینو"
-      onClick={() => setTaps((t) => t + 1)}
+      aria-label="سلام به ماهول"
+      onClick={() => {
+        setTaps((t) => t + 1)
+        const now = Date.now()
+        recent.current = [...recent.current.filter((t) => now - t < 3000), now]
+        if (recent.current.length < 5) return
+        recent.current = []
+        window.dispatchEvent(new Event('owl:fly'))
+      }}
     >
       <Owl key={taps} pose={taps || welcome ? 'hello' : 'watch'} />
     </button>
@@ -95,7 +103,7 @@ export default function Brand() {
     <h1 className="brand">
       <OwlButton />
       <span>
-        <img src="/logo.svg?v=owl" alt="اشتراکینو" />
+        <img src="/logo.svg?v=mahowl" alt="ماهول" />
       </span>
     </h1>
   )

@@ -84,7 +84,7 @@ export default function Select({ id, value, options, onChange }: Props) {
         <ul
           role="listbox"
           aria-label={current?.label}
-          className="absolute inset-x-0 top-full z-20 mt-1.5 overflow-hidden rounded-[var(--radius-control)] border border-line-strong bg-overlay p-1 shadow-[0_12px_32px_rgb(0_0_0/0.5)]"
+          className="absolute inset-x-0 top-full z-20 mt-1.5 overflow-hidden rounded-[var(--radius-control)] border border-line-strong bg-overlay p-1 shadow-[var(--overlay-shadow)]"
         >
           {options.map((o, i) => {
             const selectedOption = o.value === value

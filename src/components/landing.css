@@ -1,0 +1,166 @@
+/* One night from top to bottom: rooftops, two weeks of moon, your own sky, then sunrise. */
+.landing { background: #0b0b0d; --night-ground: #0b0b0d; }
+.landing-wrap { width: min(1160px, 90%); margin-inline: auto; }
+.landing nav a:hover { color: var(--color-accent); }
+.landing h1 {
+  font-size: clamp(40px, 6vw, 88px);
+  line-height: 1.4;
+  font-weight: 900;
+  letter-spacing: -.035em;
+}
+.landing h1 span { color: var(--color-accent); }
+.landing h2 { font-size: clamp(26px, 3.4vw, 46px); font-weight: 900; line-height: 1.55; text-wrap: balance; }
+.landing-copy p, .landing-intro p {
+  margin-block-start: 20px;
+  color: var(--color-ink-80);
+  text-wrap: pretty;
+  font-size: clamp(16px, 1.4vw, 19px);
+  line-height: 2;
+}
+.landing-copy p { max-width: 460px; }
+
+/* ---------- night ---------- */
+.night { position: relative; isolation: isolate; overflow: hidden; background: var(--night); }
+.night-scene { position: absolute; inset: 0; z-index: -1; }
+.night-scene .skyline, .dawn .skyline { position: absolute; bottom: -1px; left: 50%; width: max(100%, 1000px); translate: -50% 0; }
+.constellation { position: absolute; inset: 0 0 auto; width: 100%; height: 60%; opacity: 0; fill: #ffce76; stroke: #ffce76; stroke-width: 1.6; }
+.constellation path { fill: none; }
+.night[data-midnight='true'] { --night: color-mix(in oklab, var(--color-accent) 24%, #12122b); }
+.night[data-midnight='true'] .constellation { opacity: .8; }
+.landing-hero {
+  display: grid;
+  grid-template-columns: 47% 53%;
+  align-items: center;
+  min-height: min(calc(100svh - 96px), 820px);
+  padding-block: 8px clamp(150px, 17vw, 250px);
+}
+.landing-owl { position: relative; grid-column: 2; grid-row: 1; width: 100%; margin-inline-start: -2%; }
+.landing-copy { position: relative; isolation: isolate; grid-area: 1 / 1; }
+.landing-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 32px; }
+.landing-actions button { min-height: 54px; padding-inline: 20px; border-radius: 16px; font-size: 15px; }
+.landing-actions button:last-child { background: color-mix(in srgb, var(--night) 82%, transparent); }
+.moon-switch { position: absolute; top: -4%; left: 6%; width: 19%; cursor: pointer; border-radius: 50%; }
+.owl-talk:not(:empty) { position: absolute; top: 0; left: 52%; transform: translateX(-50%) rotate(-3deg); border-radius: 16px 16px 16px 2px; background: #fff2d6; color: #201831; padding: 8px 14px; font-size: clamp(12px, 1.15vw, 15px); font-weight: 750; white-space: nowrap; pointer-events: none; }
+.clock-hand { transform-origin: 331px 218px; }
+.eyelid { transform: translateY(-140px); }
+
+/* ---------- two weeks of moon ---------- */
+.story { width: min(1160px, 90%); margin-inline: auto; display: grid; grid-template-columns: 1fr 1.1fr; gap: 6%; }
+.story-stage { position: sticky; top: 0; height: 100svh; display: grid; place-content: center; justify-items: center; }
+.story-steps { padding-block: 18svh; }
+.story-steps li { min-height: 82svh; display: flex; flex-direction: column; justify-content: center; opacity: .3; }
+.story-steps .is-current { opacity: 1; }
+.story-steps h3 { font-size: clamp(28px, 4vw, 54px); font-weight: 900; line-height: 1.5; }
+.story-steps p { margin-top: 16px; max-width: 30em; font-size: clamp(16px, 1.4vw, 19px); line-height: 2; color: var(--color-ink-80); }
+.story-moon { width: min(320px, 27vw, 42svh); filter: drop-shadow(0 0 60px rgb(255 226 161 / .16)); }
+.story-count { position: relative; isolation: isolate; margin-top: 24px; font-size: clamp(20px, 2.2vw, 30px); font-weight: 900; }
+.story-card { position: absolute; border-radius: var(--radius-card); border: 1px solid var(--color-line-strong); background: var(--color-raised); padding: 14px 18px; display: grid; gap: 8px; font-size: 14px; box-shadow: var(--overlay-shadow); opacity: 0; }
+.story-note { top: 22%; inset-inline-start: 0; }
+.story-field { border: 1px solid var(--color-accent-line); border-radius: var(--radius-control); background: var(--color-canvas); padding: 8px 14px; min-width: 170px; }
+.story-message { bottom: 15%; inset-inline-end: 0; border-start-start-radius: 4px; line-height: 1.8; gap: 2px; }
+.story-message i { font-style: normal; font-weight: 700; margin-top: 8px; padding: 6px; text-align: center; border-radius: 8px; background: var(--color-accent-dim); color: var(--color-accent); }
+.story-stage[data-step='0'] .story-note, .story-stage[data-step='2'] .story-message { opacity: 1; transform: none; }
+
+/* ---------- try it ---------- */
+.landing-demo { padding-block: clamp(40px, 7vw, 110px); --night-ground: var(--color-surface); }
+.landing-demo .landing-intro { max-width: 720px; margin-bottom: 40px; }
+.demo-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; padding: 8px 24px 0; }
+.demo-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding-block: 13px; border-bottom: 1px solid var(--color-line); font-size: 14px; cursor: pointer; }
+.demo-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 16px 24px 20px; }
+.demo-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-inline-start: auto; font-size: 13px; }
+
+/* ---------- the owl that does not look ---------- */
+.landing-privacy { display: grid; grid-template-columns: 300px 1fr; align-items: center; gap: clamp(32px, 7vw, 100px); max-width: 960px; padding-block: clamp(56px, 9vw, 140px); }
+.shy-owl { width: 100%; overflow: visible; }
+.shy-wing { transform-box: fill-box; }
+.shy-wing.left { transform-origin: 20% 95%; }
+.shy-wing.right { transform-origin: 80% 95%; }
+.shy-owl:hover .shy-wing.right { transform: rotate(24deg); }
+.landing-login { margin-top: 24px; }
+
+/* ---------- morning ---------- */
+.dawn {
+  position: relative; isolation: isolate; overflow: hidden; height: clamp(440px, 46vw, 620px); text-align: center;
+  background: linear-gradient(in oklab, #0b0b0d, color-mix(in oklab, var(--color-accent) 26%, #17132a) 46%, #a8586a 78%, #f0a35c);
+  --night-far: color-mix(in oklab, var(--color-accent) 22%, #3a2745);
+  --night-near: color-mix(in oklab, var(--color-accent) 12%, #241a30);
+}
+.dawn .skyline { z-index: -1; }
+.dawn .window, .dawn .lamp-line { opacity: .25; }
+.dawn-sun { position: absolute; z-index: -2; left: 72%; bottom: 8%; width: clamp(150px, 17vw, 240px); aspect-ratio: 1; border-radius: 50%; background: #ffd27a; translate: -50% 0; }
+.dawn-copy { display: grid; justify-items: center; gap: 28px; padding-top: clamp(48px, 7vw, 96px); }
+
+@media (max-width: 900px) {
+  .landing-hero { display: flex; flex-direction: column; justify-content: center; min-height: 0; padding-block: 8px 150px; }
+  .landing-owl { width: min(100%, 410px); margin: 8px 0 -4px; }
+  .landing-copy { text-align: center; max-width: 520px; }
+  .landing-copy p { margin: 12px auto 0; }
+  .landing-actions { justify-content: center; margin-block-start: 24px; }
+  .story { display: block; }
+  .story-stage { height: 52svh; z-index: 2; width: 100vw; margin-inline: calc(50% - 50vw); background: linear-gradient(#0b0b0d 88%, transparent); }
+  .story-moon { width: min(200px, 24svh); }
+  .story-count { margin-top: 12px; }
+  .story-note { top: 10%; inset-inline-start: 5%; padding: 10px 12px; font-size: 12px; }
+  .story-field { min-width: 130px; }
+  .story-message { bottom: auto; top: 9%; inset-inline-end: 5%; padding: 10px 14px; font-size: 12px; }
+  .story-steps { padding-block: 4svh 10svh; }
+  .story-steps li { min-height: 46svh; justify-content: flex-start; padding-top: 3svh; text-align: center; }
+  .story-steps p { margin-inline: auto; }
+  .demo-list { grid-template-columns: 1fr; padding-inline: 16px; }
+  .demo-foot { padding-inline: 16px; }
+  .landing-demo .landing-intro { text-align: center; margin-inline: auto; }
+  .landing-privacy { grid-template-columns: 1fr; text-align: center; justify-items: center; }
+  .shy-owl { width: 200px; }
+  .landing-login { margin-inline: auto; }
+  .night-scene .skyline, .dawn .skyline { width: max(100%, 760px); }
+}
+@media (max-width: 540px) {
+  .landing-owl { width: min(88%, 310px); }
+  .landing-actions { flex-direction: column; align-items: stretch; }
+  .landing-actions button { min-height: 48px; }
+  .demo-pay { margin-inline-start: 0; justify-content: space-between; width: 100%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .night { transition: background-color .5s; }
+  .constellation { transition: opacity .3s; }
+  .constellation path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.4s var(--ease-out-soft); }
+  .night[data-midnight='true'] .constellation path { stroke-dashoffset: 0; }
+  .moon-switch { transition: transform .25s var(--ease-out-soft); }
+  .moon-switch:hover { transform: rotate(-15deg); }
+  .perched { animation: hop .45s ease-out; transform-origin: 270px 350px; }
+  .pupil { transition: transform .13s ease-out; }
+  .clock-hand { transition: rotate .8s var(--ease-out-soft); }
+  .breathing { animation: breathe 4.6s ease-in-out infinite; transform-origin: 270px 380px; }
+  .eyelid { animation: blink 6.4s infinite; }
+  .wing { transform-box: fill-box; }
+  .wing-a { transform-origin: 100% 0; animation: wing 4.6s ease-in-out infinite; --turn: 3deg; }
+  .wing-b { transform-origin: 0 0; animation: wing 4.6s ease-in-out infinite; --turn: -3deg; }
+  .landing-owl:hover .wing { animation-duration: .5s; --turn: 9deg; }
+  .landing-owl:hover .wing-b { --turn: -9deg; }
+  .leaf { transform-box: fill-box; transform-origin: 50% 100%; animation: sway 5s ease-in-out infinite; }
+  .leaf-b { animation-delay: -2s; }
+  .landing-copy > * { animation: rise-in .6s var(--ease-out-soft) backwards; }
+  .landing-copy > :nth-child(2) { animation-delay: 90ms; }
+  .landing-copy > :nth-child(3) { animation-delay: 180ms; }
+  .story-card { transform: translateY(18px) scale(.96); transition: opacity .3s, transform .45s var(--ease-out-soft); }
+  .story-steps li { transition: opacity .3s; }
+  .story .moon-lit { transition: none; }
+  .shy-wing { transition: transform .5s cubic-bezier(.3, 1.4, .5, 1); }
+
+  /* Scroll-linked touches. Browsers without them get the finished picture. */
+  @supports (animation-timeline: view()) {
+    .reveal { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+    .night-scene .ridge-far, .night-scene .ridge-snow { animation: sink 1s linear both; animation-timeline: scroll(); animation-range: 0 100vh; --depth: 46px; }
+    .night-scene .ridge-near { animation: sink 1s linear both; animation-timeline: scroll(); animation-range: 0 100vh; --depth: 22px; }
+    .dawn-sun { animation: sunrise linear both; animation-timeline: view(); animation-range: entry 10% contain 60%; }
+  }
+}
+@keyframes hop { 50% { translate: 0 -16px; rotate: 7deg; } }
+@keyframes breathe { 50% { transform: scale(1.012, .985); } }
+@keyframes blink { 0%, 93%, 100% { transform: translateY(-140px); } 96% { transform: none; } }
+@keyframes wing { 50% { transform: rotate(var(--turn)); } }
+@keyframes sway { 50% { transform: rotate(5deg); } }
+@keyframes reveal { from { opacity: 0; transform: translateY(44px); } }
+@keyframes sink { to { transform: translateY(var(--depth)); } }
+@keyframes sunrise { from { transform: translateY(80%); } }

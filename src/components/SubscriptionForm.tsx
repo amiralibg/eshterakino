@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Sparkles, Pencil, Plus } from 'lucide-react'
 import { Sheet, ServiceAvatar, toast } from './ui'
 import { SERVICES, type Service } from '../lib/services'
 import { DoranNlpInput } from '@doranjs/react'
@@ -73,6 +74,14 @@ export default function SubscriptionForm({ preset, editing, persianDigits, onClo
   const [amountText, setAmountText] = useState(() =>
     form.amount ? formatMoney(form.amount, persianDigits) : '',
   )
+  const [hasTrial, setHasTrial] = useState(() => Boolean(editing?.trial?.endsAt))
+  const [trialEndText, setTrialEndText] = useState(() =>
+    editing?.trial?.endsAt ? parseISO(editing.trial.endsAt).format('D MMMM YYYY') : '',
+  )
+  const [trialEndsAt, setTrialEndsAt] = useState(() => editing?.trial?.endsAt ?? '')
+  const [trialCancelDays, setTrialCancelDays] = useState(
+    () => editing?.trial?.cancelRemindDays ?? 2,
+  )
 
   function choose(service: Service) {
     setForm((f) => applyPreset(f, service))
@@ -91,7 +100,15 @@ export default function SubscriptionForm({ preset, editing, persianDigits, onClo
 
   const submit = async () => {
     if (!canSave) return
-    await saveSubscription({ ...form, name: form.name.trim() })
+    const trial = hasTrial
+      ? {
+          endsAt: trialEndsAt || form.nextRenewalDate,
+          firstPaidAmount: form.amount,
+          cancelRemindDays: Math.max(0, Math.min(30, trialCancelDays)),
+        }
+      : undefined
+
+    await saveSubscription({ ...form, name: form.name.trim(), trial })
     // buckets only — the name, amount and notes never leave the device
     track(editing ? 'sub_edit' : 'sub_add', {
       category: form.category,
@@ -99,6 +116,7 @@ export default function SubscriptionForm({ preset, editing, persianDigits, onClo
       cycle: form.billingCycle,
       status: form.status,
       reminderDays: form.reminderDaysBefore,
+      trial: Boolean(trial),
     })
     toast(editing ? 'تغییرات ذخیره شد' : 'اشتراک اضافه شد', undefined, true)
     onClose()
@@ -106,6 +124,7 @@ export default function SubscriptionForm({ preset, editing, persianDigits, onClo
 
   return (
     <Sheet
+      icon={editing ? <Pencil size={18}/> : <Plus size={22}/>}
       footer={
         <div className="flex gap-3">
           <button
@@ -146,7 +165,7 @@ export default function SubscriptionForm({ preset, editing, persianDigits, onClo
               id="sub-name"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value, service: undefined })}
-              placeholder="مثلاً اسپاتیفای، هاست سرور…"
+              placeholder="مثلا اسپاتیفای، هاست سرور…"
               className={inputCls}
               autoFocus
             />
@@ -155,7 +174,7 @@ export default function SubscriptionForm({ preset, editing, persianDigits, onClo
         </div>
 
         {!editing && !form.service && (
-          <div className="flex flex-wrap gap-2">
+          <div className="service-suggestions">
             {SERVICES.filter((s) =>
               [s.name, s.id, ...(s.aliases ?? [])].some((n) =>
                 n.toLowerCase().includes(form.name.trim().toLowerCase()),
@@ -177,7 +196,7 @@ export default function SubscriptionForm({ preset, editing, persianDigits, onClo
         )}
         {form.service && !editing && (
           <p className="text-xs text-accent">
-            مبلغ پیشنهادی است. قبل از ذخیره، قیمت و ارز را بررسی کن.
+            قبل از ذخیره، مبلغ و واحد پول رو بررسی کن.
           </p>
         )}
         <div>
@@ -201,7 +220,7 @@ export default function SubscriptionForm({ preset, editing, persianDigits, onClo
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label htmlFor="sub-amount" className={fieldLabel}>
-              مبلغ
+              {hasTrial ? 'مبلغ بعد از دوره رایگان' : 'مبلغ'}
             </label>
             <input
               id="sub-amount"
@@ -268,7 +287,7 @@ export default function SubscriptionForm({ preset, editing, persianDigits, onClo
 
         <div>
           <label htmlFor="sub-date" className={fieldLabel}>
-            تاریخ تمدید بعدی
+            {hasTrial ? 'تاریخ اولین کسر مبلغ' : 'تاریخ تمدید بعدی'}
           </label>
           <DoranNlpInput
             value={dateText}
@@ -279,7 +298,7 @@ export default function SubscriptionForm({ preset, editing, persianDigits, onClo
             onResolve={(_, gregorian) =>
               set('nextRenewalDate', gregorian ? gregorian.toISOString() : '')
             }
-            placeholder="مثلاً ۲۵ شهریور یا سه هفته دیگه"
+            placeholder="مثلا ۲۵ شهریور یا سه هفته دیگه"
             className="w-full"
           />
           <div className="mt-2 flex flex-wrap gap-2">
@@ -307,6 +326,55 @@ export default function SubscriptionForm({ preset, editing, persianDigits, onClo
               </button>
             )}
           </div>
+        </div>
+
+        {/* Free Trial optional tracking */}
+        <div className="rounded-[var(--radius-control)] border border-line bg-canvas p-3.5">
+          <label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold text-ink-80">
+            <span className="flex items-center gap-2">
+              <Sparkles size={14} className="text-accent" aria-hidden />
+              دوره رایگان
+            </span>
+            <input
+              type="checkbox"
+              checked={hasTrial}
+              onChange={(e) => setHasTrial(e.target.checked)}
+              className="size-4 accent-[var(--color-accent)]"
+            />
+          </label>
+          {hasTrial && (
+            <div className="mt-3 space-y-3 border-t border-line pt-3">
+              <div>
+                <label className="mb-1.5 block text-xs text-ink-60">
+                  مهلت لغو دوره رایگان (اگه خالی بذاری همون تاریخ تمدید حساب می‌شه)
+                </label>
+                <DoranNlpInput
+                  value={trialEndText}
+                  onChange={(v) => {
+                    setTrialEndText(v)
+                    setTrialEndsAt('')
+                  }}
+                  onResolve={(_, gregorian) =>
+                    setTrialEndsAt(gregorian ? gregorian.toISOString() : '')
+                  }
+                  placeholder="مثلا هفته بعد"
+                  className="w-full"
+                />
+              </div>
+              <div>
+                <label htmlFor="trial-cancel-days" className="mb-1.5 block text-xs text-ink-60">
+                  چند روز قبل هشدار لغو نشون بده؟
+                </label>
+                <input
+                  id="trial-cancel-days"
+                  inputMode="numeric"
+                  value={String(trialCancelDays)}
+                  onChange={(e) => setTrialCancelDays(parseUserNumber(e.target.value))}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-4">

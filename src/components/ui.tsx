@@ -53,6 +53,8 @@ export function Sheet({
   title,
   children,
   footer,
+  icon,
+  compact = false,
   wide = false,
 }: {
   open: boolean
@@ -60,14 +62,22 @@ export function Sheet({
   title: string
   children: ReactNode
   footer?: ReactNode
+  icon?: ReactNode
+  compact?: boolean
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const dragStart = useRef<number | null>(null)
   useEffect(() => {
     const d = ref.current
     if (!d) return
     if (open && !d.open) d.showModal()
     if (!open && d.open) d.close()
+    return () => {
+      if (d.open) d.close()
+      dragStart.current = null
+      d.style.removeProperty('--drag')
+    }
   }, [open])
 
   return (
@@ -82,26 +92,43 @@ export function Sheet({
         // a click on the ::backdrop lands on the dialog element itself
         if (e.target === e.currentTarget) onClose()
       }}
-      className={`sheet m-0 mt-auto w-full max-w-none overscroll-contain bg-transparent p-0 text-ink backdrop:bg-[rgb(0_0_0/0.72)] backdrop:backdrop-blur-sm sm:m-auto ${wide ? 'sm:max-w-xl' : 'sm:max-w-lg'}`}
+      className={`sheet m-0 mt-auto w-full max-w-none overscroll-contain bg-transparent p-0 text-ink sm:m-auto ${wide ? 'sm:max-w-xl' : compact ? 'sm:max-w-[410px]' : 'sm:max-w-lg'}`}
     >
       {open && (
-        <div className="sheet-up flex max-h-[92dvh] flex-col rounded-t-[var(--radius-card)] border border-b-0 border-line bg-surface sm:max-h-[86dvh] sm:rounded-[var(--radius-card)] sm:border-b">
+        <div className="sheet-up relative flex max-h-[92dvh] flex-col rounded-t-[var(--radius-card)] border border-b-0 border-line bg-surface sm:max-h-[86dvh] sm:rounded-[var(--radius-card)] sm:border-b">
           <div
-            className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-line-strong sm:hidden"
+            className="sheet-grip sm:hidden"
             aria-hidden
+            onPointerDown={event => {
+              if (!event.isPrimary) return
+              dragStart.current = event.clientY
+              event.currentTarget.setPointerCapture(event.pointerId)
+            }}
+            onPointerMove={event => {
+              if (dragStart.current === null || !event.isPrimary) return
+              ref.current?.style.setProperty('--drag', Math.max(0, event.clientY - dragStart.current) + 'px')
+            }}
+            onLostPointerCapture={() => {
+              dragStart.current = null
+              ref.current?.style.removeProperty('--drag')
+            }}
+            onPointerUp={event => {
+              if (event.isPrimary && dragStart.current !== null && event.clientY - dragStart.current > 88) onClose()
+            }}
           />
-          <header className="flex items-center justify-between gap-3 px-5 pb-2 pt-3 sm:px-6 sm:pt-5">
-            <h2 className="text-lg font-extrabold">{title}</h2>
+          <header className={compact ? 'absolute end-3 top-3 z-10' : 'flex items-center justify-between gap-3 px-5 pb-2 pt-3 sm:px-6 sm:pt-5'}>
+            {!compact && icon && <span className="sheet-icon" aria-hidden>{icon}</span>}
+            <h2 className={compact ? 'sr-only' : 'flex-1 text-lg font-extrabold'}>{title}</h2>
             <button
               type="button"
               onClick={onClose}
               aria-label="بستن"
-              className="grid size-10 cursor-pointer place-items-center rounded-full text-ink-60 transition-colors hover:bg-raised hover:text-ink"
+              className="sheet-close grid size-10 cursor-pointer place-items-center rounded-full text-ink-60 transition-colors hover:bg-raised hover:text-ink"
             >
               <X className="size-5" />
             </button>
           </header>
-          <div className="flex-1 overflow-y-auto px-5 pb-5 sm:px-6">{children}</div>
+          <div className="sheet-content flex-1 overflow-y-auto px-5 pb-5 sm:px-6">{children}</div>
           {footer && (
             <footer className="border-t border-line px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pb-5">
               {footer}
@@ -136,7 +163,7 @@ export function Segmented<T extends string>({
     >
       <span aria-hidden className="pointer-events-none absolute inset-1 -z-10">
         <span
-          className="segment-track block h-full rounded-[8px] bg-raised shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
+          className="segment-track block h-full rounded-[8px] bg-raised border border-line"
           style={{
             width: 100 / options.length + '%',
             transform: 'translateX(' + -100 * options.findIndex((o) => o.value === value) + '%)',
@@ -207,7 +234,7 @@ export function Toaster() {
       {list.map((t) => (
         <div
           key={t.id}
-          className="toast-in pointer-events-auto flex max-w-full items-center gap-3 rounded-3xl border border-line-strong bg-overlay py-2 ps-4 pe-2 text-sm shadow-[0_10px_30px_rgb(0_0_0/0.45)]"
+          className="toast-in pointer-events-auto flex max-w-full items-center gap-3 rounded-3xl border border-line-strong bg-overlay py-2 ps-4 pe-2 text-sm shadow-[var(--overlay-shadow)]"
         >
           {t.celebrate && (
             <span className="w-9 shrink-0">

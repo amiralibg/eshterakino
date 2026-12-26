@@ -10,6 +10,11 @@ ENV VITE_SYNC_URL=$VITE_SYNC_URL
 # t.me link of the reminder bot, shown in settings
 ARG VITE_BOT_URL="https://t.me/eshterakino_bot"
 ENV VITE_BOT_URL=$VITE_BOT_URL
+# moving to a new address: empty VITE_MOVE_TO keeps the whole feature off
+ARG VITE_MOVE_TO=""
+ENV VITE_MOVE_TO=$VITE_MOVE_TO
+ARG VITE_MOVE_FROM="https://eshterakino.amiralibg.xyz"
+ENV VITE_MOVE_FROM=$VITE_MOVE_FROM
 RUN npm run build
 
 # ---- serve ----

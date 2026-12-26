@@ -1,5 +1,5 @@
 /**
- * `/admin` — the owner's read-only view of how اشتراکینو is actually being used.
+ * `/admin` — the owner's read-only view of how ماهول is actually being used.
  *
  * Everything here comes from two sources: anonymous client events, and the sync
  * tables (spaces, devices, share links) which are ground truth about real usage.
@@ -54,6 +54,8 @@ const EVENT_LABELS: Record<string, string> = {
   sync_fail: 'خطای همگام‌سازی',
   telegram_link: 'اتصال تلگرام',
   telegram_unlink: 'قطع تلگرام',
+  move_out: 'فرستادن فهرست به آدرس جدید',
+  move_in: 'رسیدن فهرست به آدرس جدید',
   share_create: 'ساخت لینک اشتراکی',
   share_revoke: 'حذف لینک اشتراکی',
   rates_live_ok: 'دریافت نرخ لحظه‌ای',
@@ -208,7 +210,7 @@ export default function AdminPage() {
         <div>
           <h1 className="flex items-center gap-2 text-lg font-extrabold">
             <Activity className="size-5 text-accent" aria-hidden />
-            پنل اشتراکینو
+            پنل ماهول
           </h1>
           <p className="mt-1 text-xs text-ink-38">
             {jalaliShort(data.range.from)} تا {jalaliShort(data.range.to)} · آمار ناشناس
@@ -367,7 +369,7 @@ export default function AdminPage() {
             <Stat
               label="نرخ فعال‌سازی"
               value={`${num(k.spaces ? (k.spacesWithSubs / k.spaces) * 100 : 0)}٪`}
-              sub="فضاهایی که واقعاً پر شدند"
+              sub="فضاهای دارای اشتراک"
             />
           </div>
         </div>

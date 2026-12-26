@@ -4,13 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node index.ts",
-    "dev": "node --watch index.ts"
+    "start": "node --env-file-if-exists=.env index.ts",
+    "dev": "node --env-file-if-exists=.env --watch index.ts",
+    "check": "node --env-file-if-exists=.env check.ts"
   },
   "dependencies": {
     "@doranjs/core": "^0.3.0",
     "cors": "^2.8.5",
     "express": "^4.21.2",
-    "node-cron": "^3.0.3"
+    "node-cron": "^3.0.3",
+    "nodemailer": "^11.1.0"
   }
 }

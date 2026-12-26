@@ -7,7 +7,7 @@ RUN apk add --no-cache dumb-init wget
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
-COPY index.ts bot.ts analytics.ts ./
+COPY index.ts check.ts app.ts auth.ts attach.ts backups.ts database.ts devices.ts records.ts bot.ts analytics.ts ./
 
 # SQLite lives outside the image so a volume can persist it
 ENV DB_PATH=/data/eshterakino.db

@@ -33,13 +33,13 @@ export default function SharePage({ shareId }: { shareId: string }) {
       <header className="mb-8 flex items-center gap-3">
         <div>
           <div className="mb-3"><Brand/></div>
-          <p className="text-xs text-ink-38">فهرست اشتراک‌های به‌اشتراک‌گذاشته‌شده — فقط خواندنی</p>
+          <p className="text-xs text-ink-38">فهرست اشتراک‌ها برای مشاهده</p>
         </div>
       </header>
 
       <main className="flex-1 space-y-6">
         <section className="rounded-[var(--radius-card)] border border-line bg-surface p-6">
-          <p className="text-sm text-ink-60">هزینهٔ ماهانهٔ این فهرست</p>
+          <p className="text-sm text-ink-60">هزینه ماهانه این فهرست</p>
           <p className="mt-3 text-4xl font-extrabold leading-none tracking-[-0.045em] sm:text-5xl">
             {formatMoney(monthly, true)}
             <span className="mr-3 align-middle text-sm font-medium text-ink-60">تومان / ماه</span>

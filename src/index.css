@@ -102,9 +102,10 @@
   animation: fade-in 0.2s ease-out both;
 }
 
-/* money and counts never jitter as they change */
+/* Estedad-VF's tnum feature adds wide gaps around the Persian thousands separator (٬),
+   so keep natural numeric metrics while still marking numeric elements semantically. */
 .num {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: normal;
 }
 
 [data-accent="blue"] { --color-accent: #83bcff; }
@@ -267,3 +268,166 @@ body {
   }
   .tracker button:active {scale:1}
 }
+
+.starter {display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,31%); gap:clamp(28px,5vw,76px);padding-block:32px;border-top:1px solid var(--color-line)}
+.starter aside {background:var(--color-surface);padding:24px;border-radius:20px;align-self:start}
+.starter aside h4 {font-weight:800;margin-block-start:18px}
+.starter aside p {font-size:13px;line-height:1.9;color:var(--color-ink-60);margin-top:8px}
+.starter aside button:not(.owl-button) {width:100%;margin-block:14px 20px}
+.starter aside .owl-welcome {width:54px;margin:0}
+.service-picker {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
+.service-picker button {cursor:pointer;display:flex;gap:12px;align-items:center;text-align:start;padding:14px 10px;font-size:14px;font-weight:600;border-bottom:1px solid var(--color-line)}
+.service-picker button:hover {color:var(--color-accent);background:var(--color-surface)}
+@media(max-width:740px){
+ .starter {grid-template-columns:100%;padding-block:20px}
+ .service-picker {column-gap:12px}
+ .service-picker button {font-size:12px;padding:12px 4px;gap:6px}
+ .panel-rail {padding-inline:10px}
+}
+
+/* Use flat surfaces for the workspace. Only overlays need separation. */
+:root { --overlay-shadow: 0 4px 14px rgb(0 0 0 / .2) }
+body:has(.panel) {background:#0b0b0d}
+.panel {min-height:100dvh;width:100%;display:grid;grid-template-columns:264px minmax(0,1fr)}
+.panel-body {width:100%;max-width:1200px;margin-inline:auto;padding:32px clamp(20px,3.5vw,48px) 72px;min-width:0}
+.starter aside {border:1px solid var(--color-line)}
+/* Desktop rail — anchored to the viewport edge so it never drifts toward the center */
+.panel-rail {
+  height:100dvh;position:sticky;top:0;display:flex;flex-direction:column;
+  gap:20px;padding:24px 14px 14px;overflow-y:auto;
+  border-inline-end:1px solid var(--color-line);
+  background:var(--color-surface);
+}
+.panel-rail .brand {margin-inline:8px}
+.panel-rail nav,.panel-tools {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:14px}
+.panel-rail :is(nav,.panel-tools) button {
+  display:flex;align-items:center;gap:12px;min-height:42px;padding:9px 12px;
+  cursor:pointer;color:var(--color-ink-60);border-radius:var(--radius-control);text-align:start;font-weight:600;min-width:0;
+}
+.panel-rail :is(nav,.panel-tools) button:hover {background:var(--color-raised);color:var(--color-ink)}
+.panel-rail nav button[aria-current] {
+  background:var(--color-accent-dim);
+  color:var(--color-accent);
+  font-weight:700;
+  box-shadow:inset 0 0 0 1px var(--color-accent-line);
+}
+.panel-rail nav .dock-add {display:none}
+.panel-tools {border-block-start:1px solid var(--color-line);padding-block-start:12px}
+.panel-tools small {
+  color:var(--color-accent);margin-inline-start:auto;
+  padding:2px 8px;border-radius:9999px;background:var(--color-accent-dim);font-size:11px;font-weight:700;
+}
+.panel-user-wrap {border-top:1px solid var(--color-line);margin-top:6px;padding-top:8px}
+.panel-rail .panel-tools .panel-user {width:100%;padding:9px 10px;border-radius:var(--radius-control)}
+.panel-user span {min-width:0;color:var(--color-ink)}
+.panel-user bdi {display:block;font-size:12px;font-weight:400;color:var(--color-ink-60);overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.panel-user svg {box-sizing:content-box;padding:8px;flex-shrink:0;border-radius:50%;background:var(--color-accent-dim);color:var(--color-accent)}
+.rail-almanac {
+  margin-block-start:auto;cursor:pointer;flex:none;overflow:hidden;text-align:start;
+  background:var(--color-canvas);border-radius:12px;border:1px solid var(--color-line);
+  transition:border-color 150ms var(--ease-out-soft);
+}
+.night-sky {width:100%;color:var(--color-accent);background:#29263e;display:block}
+.rail-almanac:hover {border-color:var(--color-accent-line)}
+.rail-almanac-body {padding:10px 12px 12px}
+.rail-almanac-meta {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px}
+.rail-almanac-meta span {color:var(--color-ink-60)}
+.rail-almanac-meta em {font-style:normal;font-weight:700;color:var(--color-accent);white-space:nowrap}
+.rail-almanac strong {display:block;font-size:13px;font-weight:700;margin-top:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--color-ink)}
+@media(min-width:1051px) and (max-height:790px) {
+  .panel-rail {gap:14px;padding-block-start:16px}
+  .panel-rail :is(nav,.panel-tools) button {min-height:38px;padding-block:7px}
+  .night-sky {height:72px}
+}
+@media(max-height:670px) {
+  .rail-almanac {display:none}
+  .panel-tools {margin-block-start:auto}
+}
+
+/* The four destinations flank a fixed add action on touch layouts. */
+@media(max-width:1050px){
+  .panel {display:block}
+  .panel-rail {
+    height:auto;position:static;flex-direction:row;align-items:center;justify-content:space-between;
+    border:0;border-radius:0;background:transparent;box-shadow:none;padding:12px clamp(10px,3vw,24px);gap:4px;
+  }
+  .panel-rail .brand {margin:0;font-size:30px}
+  .panel-rail nav {
+    position:fixed;inset:auto 0 max(12px,env(safe-area-inset-bottom));margin:auto;z-index:40;
+    width:min(calc(100% - 24px),470px);grid-template-columns:1fr 1fr 56px 1fr 1fr;
+    align-items:center;gap:0;padding:5px 6px;border-radius:22px;border:1px solid var(--color-line-strong);
+    background:var(--color-raised);box-shadow:var(--overlay-shadow);
+  }
+  .panel-rail nav button {flex-direction:column;justify-content:center;gap:4px;padding:6px 0;font-size:11px;min-height:54px;position:relative}
+  .panel-rail nav button[aria-current] {background:transparent;box-shadow:none;font-weight:800}
+  .panel-rail nav button[aria-current] svg {stroke-width:2.4}
+  .panel-rail nav .dock-add {
+    display:flex;grid-area:1/3;justify-self:center;align-items:center;
+    width:46px;height:46px;min-height:46px;border-radius:50%;color:var(--color-on-accent);
+    background:var(--color-accent);
+  }
+  .panel-rail nav .dock-add:hover {background:var(--color-accent-strong);color:var(--color-on-accent)}
+  .panel-tools {display:flex;gap:2px;margin:0;padding:0;border:0;align-items:center}
+  .panel-user-wrap {border:0;margin:0;padding:0}
+  .panel-tools :is(span,small),.panel-add,.rail-almanac {display:none}
+  .panel-rail .panel-tools button,.panel-rail .panel-tools .panel-user {padding:0;width:clamp(40px,12vw,46px);justify-content:center;background:transparent;border:0;box-shadow:none;margin:0}
+  .panel-body {padding:16px 16px calc(110px + env(safe-area-inset-bottom))}
+  html:has(.panel) {scroll-padding-bottom:110px}
+}
+
+/* Native dialogs and bottom sheets */
+html:has(dialog[open]) {overflow:hidden}
+.sheet {
+  border:0;overflow:visible;max-height:none;translate:0 var(--drag,0);
+  border-radius:20px;box-shadow:var(--overlay-shadow);
+}
+.sheet::backdrop {background:rgb(0 0 0 / .62);backdrop-filter:blur(3px)}
+.sheet-up {
+  background:var(--color-surface);
+  border-color:#ffffff20;border-radius:inherit;overflow:hidden;
+}
+.sheet-up > header:not(.absolute) {padding-block:18px 16px}
+.sheet-icon,.sheet-close {display:grid;place-items:center;flex:none;width:38px;height:38px}
+.sheet-icon {width:24px;color:var(--color-ink-60)}
+.sheet-close {background:transparent}
+.sheet-close svg {width:17px}
+.sheet-content {min-height:0;overscroll-behavior:contain}
+.sheet-content fieldset {min-inline-size:0}
+.sheet-content fieldset.border {border-radius:14px}
+.sheet-content :is(input:not([type=checkbox]),[role=combobox]) {background-color:var(--color-canvas);border-radius:10px}
+.sheet-content :is(input,[role=combobox]):focus-visible {border-color:var(--color-accent);box-shadow:0 0 0 3px var(--color-accent-dim)}
+.sheet-content .settings-tabs {background:var(--color-surface);border-radius:0;padding:4px 0;border-bottom:1px solid var(--color-line)}
+.settings-tabs button[aria-pressed=true] {background:var(--color-accent-dim)}
+.sheet-up footer {background:var(--color-surface)}
+@media(max-width:639px) {
+  .sheet {border-radius:20px 20px 0 0}
+  .sheet-grip {display:grid;place-items:center;height:26px;flex:none;touch-action:none;cursor:grab}
+  .sheet-grip::before {content:"";height:4px;width:38px;border-radius:10px;background:#ffffff38}
+  .sheet-up > header:not(.absolute) {padding-block:0 14px}
+  .sheet-content:last-child {padding-bottom:max(24px,env(safe-area-inset-bottom))}
+  .sheet-content :is(input:not([type=checkbox]),select,textarea) {font-size:16px}
+  .sheet-content .settings-tabs button {font-size:13px}
+}
+
+.sheet-content .service-suggestions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sheet-content .service-suggestions button {min-width:0;background:#ffffff04}
+.sheet-content .service-suggestions button:hover {background:var(--color-raised)}
+@media(max-width:440px) {
+  .sheet-content .service-suggestions {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:1051px) {
+  .panel-rail {align-self:start}
+}
+@media(min-width:1051px) {
+  .panel-rail:not(:has(.rail-almanac)) .panel-tools {margin-block-start:auto}
+}
+
+/* Moving to a new address */
+.move-sheet {display:flex;flex-direction:column;align-items:center;gap:12px;padding-block:20px 4px;text-align:center;font-size:14px;line-height:1.9;color:var(--color-ink-80)}
+.move-sheet h3 {font-size:20px;font-weight:900;color:var(--color-ink)}
+.move-sheet .move-fine {font-size:12px;color:var(--color-ink-60)}
+.move-banner {display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-bottom:24px;padding:12px 16px;border:1px solid var(--color-accent-line);border-radius:var(--radius-card);background:var(--color-accent-dim);font-size:13px;line-height:1.8}
+.move-banner p {flex:1 1 200px}
+.move-banner :is(a,button) {padding-block:9px}
+.landing-move {margin-top:18px;font-size:14px;cursor:pointer;color:var(--color-ink-80);text-decoration:underline;text-underline-offset:5px;padding-block:6px}
+.landing-move:hover {color:var(--color-accent)}

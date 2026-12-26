@@ -229,8 +229,8 @@ export function accountCallback(db, query, baseUrl) {
     chatId,
     ...withWebsite(
       status +
-        '\n\nبرای اتصال حساب جدید، در تنظیمات اشتراکینو وارد فضای جدید شو، «اتصال به تلگرام» رو بزن و لینک خصوصی رو باز کن. کلید یا توکن رو اینجا نفرست.',
-      'باز کردن اشتراکینو',
+        '\n\nبرای اتصال حساب جدید، در تنظیمات ماهول وارد فضای جدید شو، «اتصال به تلگرام» رو بزن و لینک خصوصی رو باز کن. کلید یا توکن رو اینجا نفرست.',
+      'باز کردن ماهول',
       baseUrl,
     ),
     reply_markup: remaining ? undefined : { remove_keyboard: true },
@@ -254,7 +254,7 @@ export function botReply(db, message, baseUrl) {
     if (!changed.changes)
       return {
         chatId,
-        text: 'این لینک منقضی شده یا قبلاً استفاده شده. از تنظیمات اشتراکینو لینک تازه بگیر.',
+        text: 'این لینک منقضی شده یا قبلاً استفاده شده. از تنظیمات ماهول لینک تازه بگیر.',
       }
   }
   if (link) clearSwitchMenu(chatId)
@@ -263,8 +263,8 @@ export function botReply(db, message, baseUrl) {
     return {
       chatId,
       ...withWebsite(
-        '🦉 برای دریافت یادآوری، در تنظیمات اشتراکینو همگام‌سازی را فعال کن و «اتصال به تلگرام» را بزن.',
-        'باز کردن اشتراکینو',
+        '🦉 برای دریافت یادآوری، در تنظیمات ماهول همگام‌سازی را فعال کن و «اتصال به تلگرام» را بزن.',
+        'باز کردن ماهول',
         baseUrl,
       ),
       reply_markup: { remove_keyboard: true },
@@ -289,7 +289,7 @@ export function botReply(db, message, baseUrl) {
       (paused ? '🔕 یادآوری‌ها متوقف‌اند.' : '🔔 یادآوری‌ها فعال‌اند.') +
         '\nساعت‌ها به وقت تهران: ' +
         times.join('، '),
-      'تغییر ساعت در اشتراکینو',
+      'تغییر ساعت در ماهول',
     )
   }
   if (command === '/week') {
